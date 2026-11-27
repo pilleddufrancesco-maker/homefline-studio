@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 26 156 156">
+<defs>
+<linearGradient id="bL" x1="38" y1="38" x2="80" y2="170" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F4F1EA"/><stop offset="1" stop-color="#B9AF9F"/></linearGradient>
+<linearGradient id="bR" x1="0" y1="38" x2="0" y2="170" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#E8D3AC"/><stop offset="1" stop-color="#A88A5E"/></linearGradient>
+<linearGradient id="bC" x1="80" y1="0" x2="120" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8f8679"/><stop offset="1" stop-color="#D9BF94"/></linearGradient>
+</defs>
+<polygon points="38,64 80,38 80,170 38,170" fill="url(#bL)"/>
+<polygon points="120,38 162,64 162,170 120,170" fill="url(#bR)"/>
+<polygon points="80,96 120,116 120,146 80,126" fill="url(#bC)"/>
+<polygon points="80,96 94,103 94,133 80,126" fill="#000" fill-opacity="0.3"/>
+</svg>

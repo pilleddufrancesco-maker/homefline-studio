@@ -1,14 +1,14 @@
 {
-  "name": "Officina 3D",
-  "short_name": "Officina 3D",
+  "name": "Homefline Studio",
+  "short_name": "Homefline",
   "lang": "it",
-  "description": "Progetta la stanza, arredala e inventa oggetti da stampare in 3D.",
+  "description": "Immagina, progetta e realizza la tua casa in 3D, con Mō, il tuo assistente creativo.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#eceee9",
-  "theme_color": "#3352d1",
+  "background_color": "#F4F1EA",
+  "theme_color": "#1E1E1E",
   "icons": [
     {
       "src": "icona-192.png",
@@ -21,9 +21,10 @@
       "type": "image/png"
     },
     {
-      "src": "icona.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "icona-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

@@ -1,8 +1,8 @@
-/* Officina 3D offline: the app shell and the 3D libraries stay in the browser cache.
+/* Homefline Studio offline: the app shell and the 3D libraries stay in the browser cache.
    Pages: network first (updates arrive), cache when offline. Libraries and fonts: cache first.
    JARVIS's endpoints and the assistant's WebSocket are never cached. Built by crea_sito.py. */
-const V = 'officina3d-94675a2084';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icona.svg', 'icona-192.png', 'icona-512.png'];
+const V = 'officina3d-ee8d989ece';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icona-192.png', 'icona-512.png', 'icona-maskable-512.png', 'apple-touch-icon.png', 'logo.svg'];
 const CDN = ["https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js", "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js", "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js", "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js", "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js", "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => Promise.all([
