@@ -93,6 +93,25 @@ p.note{margin:0;color:var(--muted);line-height:1.5;font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 .ith{display:block;aspect-ratio:4/3;margin:-3px -2px 4px;border-radius:6px;background:var(--scene) center/contain no-repeat;transition:transform .2s}
 .item:hover .ith{transform:scale(1.04)}
+.labBar{position:absolute;top:58px;left:50%;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.22);white-space:nowrap}
+.labBar b{font-size:13px;font-weight:600}.labBar b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:8px;vertical-align:1px}
+body.inLab .roomTag{display:none}
+.labCard{border:1px solid var(--accent);background:linear-gradient(135deg,var(--accent-soft),transparent 70%);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.labCard h2{margin:0}
+.rchips{display:flex;flex-wrap:wrap;gap:6px}
+.rchip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}
+.rchip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.objGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:8px}
+.objCard{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.objCard:hover{border-color:var(--accent)}
+.objPut{display:flex;flex-direction:column;gap:3px;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer;min-width:0}
+.objPut b{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.objPut small{font-size:11px;color:var(--muted);line-height:1.35}
+.objCard .acts{display:flex;gap:4px}.objCard .acts .btn{flex:1;padding:4px 6px;font-size:12px}.objCard .acts .btn[data-a=del]{flex:0 0 auto}
+dialog.dlg{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:18px;width:min(420px,calc(100vw - 32px));box-shadow:0 30px 80px rgba(0,0,0,.4)}
+dialog.dlg::backdrop{background:rgba(0,0,0,.45)}
+dialog.dlg form{display:flex;flex-direction:column;gap:12px}
+dialog.dlg h3{margin:0;font-size:17px}
 .item{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 8px;text-align:left;display:flex;flex-direction:column;gap:3px}
 .item:hover{border-color:var(--accent)}
 .item b{font-weight:600;font-size:13px}
@@ -245,6 +264,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   .views{left:12px;right:12px;max-width:none;justify-content:flex-start}
   .seg button{padding:6px 8px;font-size:13px}
   .chip{padding:6px 8px;font-size:13px}
+  .labBar{top:52px;max-width:calc(100% - 16px)}.labBar b{display:none}
   .walkPad{bottom:100px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -263,6 +283,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <section id="viewport" class="viewport" aria-label="Vista 3D della stanza">
       <div class="labels" id="labels"></div>
       <div class="roomTag" id="roomTag"></div>
+      <div class="labBar" id="labBar" hidden><b>Laboratorio oggetti</b><button class="btn primary sm" id="labSave" type="button">Salva oggetto</button><button class="btn sm" id="labExit" type="button">Torna alla stanza</button></div>
       <div class="views seg" role="group" aria-label="Vista">
         <button data-view="3d" aria-pressed="true">3D</button>
         <button data-view="pianta" aria-pressed="false">Pianta</button>
@@ -297,6 +318,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <aside class="panel">
       <nav class="tabs" role="tablist">
         <button role="tab" data-tab="arredi" aria-selected="true">Arredi</button>
+        <button role="tab" data-tab="crea" aria-selected="false">Crea</button>
         <button role="tab" data-tab="ask" aria-selected="false">Mō</button>
         <button role="tab" data-tab="scan" aria-selected="false">Importa</button>
         <button role="tab" data-tab="obj" aria-selected="false">Oggetto</button>
@@ -311,6 +333,21 @@ input[type=range]{width:100%;accent-color:var(--accent)}
           </div>
           <input class="search" id="libSearch" type="search" placeholder="Cerca: letto, sedia, cilindro…" aria-label="Cerca nel catalogo">
           <div id="libPane" class="pane"></div>
+        </div>
+
+        <!-- CREA: laboratorio oggetti + i miei oggetti -->
+        <div class="pane" data-pane="crea" hidden>
+          <div class="labCard">
+            <h2>Laboratorio oggetti</h2>
+            <p class="note" id="labNote"></p>
+            <div class="actions"><button class="btn primary" id="labGo" type="button">Apri il laboratorio</button><button class="btn" id="labSaveBtn" type="button" hidden>Salva oggetto</button></div>
+          </div>
+          <div>
+            <h2>I miei oggetti</h2>
+            <p class="note" id="objNote"></p>
+          </div>
+          <div class="rchips" id="objFilter" aria-label="Filtra per stanza"></div>
+          <div class="objGrid" id="objGrid"></div>
         </div>
 
         <!-- CHIEDI -->
@@ -387,6 +424,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
             <div class="actions">
               <button class="btn primary" id="aGroup">Raggruppa</button>
               <button class="btn" id="aDupM">Duplica</button>
+              <button class="btn" type="button" data-saveobj>Salva nei miei oggetti</button>
               <button class="btn danger" id="aDelM">Elimina</button>
             </div>
             <div>
@@ -442,6 +480,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
             </div>
             <div class="actions">
               <button class="btn" id="aDup">Duplica</button>
+              <button class="btn" type="button" data-saveobj>Salva nei miei oggetti</button>
               <button class="btn" id="aRot90">Ruota 90°</button>
               <button class="btn" id="aMirror">Specchia</button>
               <button class="btn" id="aDrop" title="Appoggia sull'oggetto sotto o sul pavimento">Fai cadere</button>
@@ -598,10 +637,21 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <div class="hActions"><button class="hBtn gold" id="hpNew" type="button">+ Nuovo progetto</button><button class="hBtn" id="hpImport" type="button">Apri un progetto (.zip)</button></div>
       </div>
       <div id="hpList"></div>
+      <div class="hpHead" style="margin-top:48px">
+        <div><h2>I tuoi oggetti</h2><p>Creati nel laboratorio o salvati da una stanza: restano qui e li metti in qualsiasi stanza, in qualsiasi progetto.</p></div>
+        <div class="hActions"><button class="hBtn gold" id="hoLab" type="button">Apri il laboratorio</button></div>
+      </div>
+      <div id="hoList"></div>
     </section>
     <footer class="hFoot">Homefline Studio · Dai forma alle tue idee.</footer>
   </div>
   <div class="toast" id="toast" hidden></div>
+  <dialog class="dlg" id="objDlg"><form id="objForm">
+    <h3 id="objDlgT">Salva nei miei oggetti</h3>
+    <label class="f">Nome <input id="objName" maxlength="60" autocomplete="off"></label>
+    <div><p class="note" style="margin:0 0 8px">Per che stanza è? Puoi sceglierne più di una: ti serve per ritrovarlo.</p><div class="rchips" id="objRooms"></div></div>
+    <div class="actions" style="justify-content:flex-end"><button class="btn" type="button" id="objCancel">Annulla</button><button class="btn" type="button" id="objAsNew" hidden>Salva come nuovo</button><button class="btn primary" type="submit" id="objSave">Salva</button></div>
+  </form></dialog>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -880,6 +930,7 @@ function floorTexture(kind){
   if(kind==='parquet'){const ph=64;for(let row=0;row<8;row++){let px=-r()*200;while(px<512){const L=140+r()*180;const t=r();x.fillStyle=`hsl(${28+t*6},${38+t*10}%,${46+t*12}%)`;x.fillRect(px,row*ph,L,ph);x.strokeStyle='rgba(60,35,15,.45)';x.lineWidth=2;x.strokeRect(px,row*ph,L,ph);
       x.strokeStyle='rgba(80,50,25,.12)';x.lineWidth=1;for(let k=0;k<5;k++){x.beginPath();const yy=row*ph+8+r()*(ph-16);x.moveTo(px,yy);x.bezierCurveTo(px+L*.3,yy+r()*6-3,px+L*.6,yy+r()*6-3,px+L,yy);x.stroke();}px+=L;}}}
   else if(kind==='piastrelle'){x.fillStyle='#bdbab3';x.fillRect(0,0,512,512);for(let i=0;i<4;i++)for(let j=0;j<4;j++){const t=r();x.fillStyle=`hsl(40,6%,${84+t*6}%)`;x.fillRect(i*128+3,j*128+3,122,122);}}
+  else if(kind==='banco'){x.fillStyle='#e7e2d8';x.fillRect(0,0,512,512);for(let k=0;k<5000;k++){x.fillStyle=`rgba(80,70,55,${r()*.05})`;x.fillRect(r()*512,r()*512,2,2);}}
   else if(kind==='cemento'){x.fillStyle='#9b9d9a';x.fillRect(0,0,512,512);for(let k=0;k<9000;k++){const t=r();x.fillStyle=`rgba(${t>.5?255:40},${t>.5?255:40},${t>.5?255:40},${.04+r()*.05})`;x.fillRect(r()*512,r()*512,2+r()*3,2+r()*3);}}
   else{x.fillStyle='#6f7884';x.fillRect(0,0,512,512);for(let k=0;k<26000;k++){const t=r();x.fillStyle=`rgba(${t>.5?220:30},${t>.5?225:35},${t>.5?235:45},.10)`;x.fillRect(r()*512,r()*512,1.5,1.5);}}
   const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=8;tex.encoding=THREE.sRGBEncoding;return tex;}
@@ -905,14 +956,14 @@ function buildRoom(){markScene();
   floorMesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),M('#ffffff',{map:tex,roughness:R.floor==='piastrelle'?.3:R.floor==='parquet'?.55:.85}));floorMesh.rotation.x=-Math.PI/2;floorMesh.receiveShadow=true;roomRoot.add(floorMesh);
   const slab=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.04,bevelEnabled:false}),M('#8f8a80'));slab.rotation.x=-Math.PI/2;slab.position.y=-.041;roomRoot.add(slab);
   const wm=M(R.wall,{roughness:.95}),skm=M(shade(R.wall,-.12));walls.list=[];
-  EDGES.forEach(e=>{const ang=-Math.atan2(e.dz,e.dx);
+  if(!R.bench)EDGES.forEach(e=>{const ang=-Math.atan2(e.dz,e.dx);
     const w=new THREE.Mesh(new THREE.BoxGeometry(e.L+t,H,t),wm);w.position.set(e.mx+e.nx*t/2,H/2,e.mz+e.nz*t/2);w.rotation.y=ang;w.receiveShadow=true;roomRoot.add(w);
     const s=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.01,e.L-.01),.08,.012),skm);s.position.set(e.mx-e.nx*.006,.04,e.mz-e.nz*.006);s.rotation.y=ang;roomRoot.add(s);walls.list.push({w,s,e});});
   if(R.grid){const pts=[];
     const cut=(f,isX)=>{const hits=[];for(const e of EDGES){const a0=isX?e.a[0]:e.a[1],b0=isX?e.b[0]:e.b[1],a1=isX?e.a[1]:e.a[0],b1=isX?e.b[1]:e.b[0];
         if((a0<=f&&b0>f)||(b0<=f&&a0>f))hits.push(a1+(f-a0)*(b1-a1)/(b0-a0));}
       hits.sort((p,q)=>p-q);for(let i=0;i+1<hits.length;i+=2){if(isX)pts.push(f,.003,hits[i],f,.003,hits[i+1]);else pts.push(hits[i],.003,f,hits[i+1],.003,f);}};
-    for(let x=Math.ceil(B.minX/.5)*.5;x<=B.maxX+1e-6;x+=.5)cut(x,true);for(let z=Math.ceil(B.minZ/.5)*.5;z<=B.maxZ+1e-6;z+=.5)cut(z,false);
+    const gs=R.bench?.1:.5;for(let x=Math.ceil(B.minX/gs)*gs;x<=B.maxX+1e-6;x+=gs)cut(x,true);for(let z=Math.ceil(B.minZ/gs)*gs;z<=B.maxZ+1e-6;z+=gs)cut(z,false);
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));roomRoot.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:.07})));}
   const ext=Math.max(3,Math.max(B.w,B.d)*.75+1.2);sun.position.set(B.cx-B.w*.55,H+3.5,B.cz-B.d*.9);sun.target.position.set(B.cx,0,B.cz);sun.target.updateMatrixWorld();
   Object.assign(sun.shadow.camera,{left:-ext,right:ext,top:ext,bottom:-ext});sun.shadow.camera.updateProjectionMatrix();
@@ -1164,7 +1215,7 @@ cvs.addEventListener('dblclick',e=>{if(tool==='wall'){wStart=null;prevLine.visib
 
 /* =================== history & save =================== */
 let hist=[],future=[],saveWarned=false;
-function persist(s){try{localStorage.setItem(STORE,s);}catch(e){if(!saveWarned){toast('Spazio di salvataggio pieno: scarica il progetto per non perderlo');saveWarned=true;}}lpTouch(s);thumbSoon();}
+function persist(s){if(lab){try{localStorage.setItem(BENCHKEY,s);}catch(e){}return;}try{localStorage.setItem(STORE,s);}catch(e){if(!saveWarned){toast('Spazio di salvataggio pieno: scarica il progetto per non perderlo');saveWarned=true;}}lpTouch(s);thumbSoon();}
 /* while the assistant's changes are a preview, commits stay out of the browser save and the cloud until Applica */
 let preview=null,propBar=null;
 function commit(){markScene();if(preview&&!asking)applyPreview(true);hist.push(JSON.stringify(state));if(hist.length>50&&!preview)hist.shift();future=[];if(!preview)persist(hist[hist.length-1]);updUndo();scheduleSync();}
@@ -1222,31 +1273,33 @@ $$('.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 /* library */
 function renderLib(q){const pane=$('#libPane');pane.innerHTML='';q=(q||'').trim().toLowerCase();let any=false;
-  CATS.forEach(cat=>{const list=Object.entries(CATALOG).filter(([k,c])=>c.cat===cat&&(!q||(c.label+' '+(c.kw||'')+' '+cat).toLowerCase().includes(q)));if(!list.length)return;any=true;
+  (lab?['Inventa','Fori'].concat(CATS.filter(c=>c!=='Inventa'&&c!=='Fori')):CATS).forEach(cat=>{const list=Object.entries(CATALOG).filter(([k,c])=>c.cat===cat&&(!q||(c.label+' '+(c.kw||'')+' '+cat).toLowerCase().includes(q)));if(!list.length)return;any=true;
     const sec=document.createElement('div');sec.innerHTML=`<h3>${cat}</h3>`;const gr=document.createElement('div');gr.className='grid';
     list.forEach(([k,c])=>{const b=document.createElement('button');b.className='item'+(c.hole?' hole':'');
       b.innerHTML=`<i class="ith" data-k="${k}"${THUMB[k]?` style="background-image:url(${THUMB[k]})"`:''}></i><b>${c.label}</b><span>${cm(c.w)}×${cm(c.d)}×${cm(c.h)}</span>`;b.onclick=()=>addItem(k);gr.appendChild(b);});
     sec.appendChild(gr);pane.appendChild(sec);});
   if(!any)pane.innerHTML='<div class="empty">Nessun pezzo con questo nome. Prova con una forma di “Inventa” e costruiscilo tu.</div>';}
 const THUMB={};
-function catThumbs(){let r2;try{r2=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});}catch(e){return;}
-  const W=200,H=150;r2.setPixelRatio(1);r2.setSize(W,H,false);r2.setClearColor(0,0);r2.outputEncoding=THREE.sRGBEncoding;r2.toneMapping=THREE.ACESFilmicToneMapping;r2.toneMappingExposure=.85;
+/* small offscreen renderer for pictures (catalog and saved objects); freed when done */
+function thumbKit(){const W=200,H=150,r2=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});r2.setPixelRatio(1);r2.setSize(W,H,false);r2.setClearColor(0,0);
+  r2.outputEncoding=THREE.sRGBEncoding;r2.toneMapping=THREE.ACESFilmicToneMapping;r2.toneMappingExposure=.85;
   const sc=new THREE.Scene();try{sc.environment=studioEnv(r2);}catch(e){}sc.add(new THREE.HemisphereLight(0xfff8ee,0x8a7a66,.4));
-  const L=new THREE.DirectionalLight(0xfff0dc,2.2);L.position.set(2,4,3);sc.add(L);const cam=new THREE.PerspectiveCamera(28,W/H,.01,50);
-  const keys=Object.keys(CATALOG).filter(k=>!THUMB[k]);let i=0;
+  const L=new THREE.DirectionalLight(0xfff0dc,2.2);L.position.set(2,4,3);sc.add(L);const cam=new THREE.PerspectiveCamera(28,W/H,.01,80);
+  return{shot(g,flat,blob){sc.add(g);const b=new THREE.Box3().setFromObject(g),ctr=b.getCenter(new THREE.Vector3()),sz=b.getSize(new THREE.Vector3());
+      const dir=flat?new THREE.Vector3(.55,.3,1):new THREE.Vector3(1,.75,1.15),rad=sz.length()*.5+.005;cam.near=rad*.02;cam.far=rad*50;cam.updateProjectionMatrix();
+      cam.position.copy(ctr).add(dir.normalize().multiplyScalar(rad/Math.sin(cam.fov*Math.PI/360)));cam.lookAt(ctr);
+      const sh=new THREE.Mesh(BLOB_GEO,BLOB_MAT);sh.scale.set(sz.x*1.4,1,sz.z*1.4);sh.position.set(ctr.x,b.min.y+.001,ctr.z);if(blob)sc.add(sh);
+      r2.render(sc,cam);const u=r2.domElement.toDataURL('image/webp',.85);sc.remove(sh);sc.remove(g);return u;},
+    done(){try{if(sc.environment)sc.environment.dispose();r2.dispose();r2.forceContextLoss();}catch(e){}}};}
+const idle=f=>(window.requestIdleCallback||(g=>setTimeout(()=>g(null),30)))(f);
+function catThumbs(){let kit;try{kit=thumbKit();}catch(e){return;}const keys=Object.keys(CATALOG).filter(k=>!THUMB[k]);let i=0;
   const step=dl=>{while(i<keys.length&&(!dl||dl.timeRemaining()>6)){const k=keys[i++],c=CATALOG[k],p=mk(k),g=new THREE.Group();
-      try{c.build(g,p,Mm(p));if(p.hole)g.traverse(n=>{if(n.isMesh)n.material=getHoleMat();});sc.add(g);
-        const b=new THREE.Box3().setFromObject(g),ctr=b.getCenter(new THREE.Vector3()),sz=b.getSize(new THREE.Vector3()),flat=['finestra','porta','tenda','quadro','specchio','parete','tv','mensola'].includes(k);
-        const dir=flat?new THREE.Vector3(.55,.3,1):new THREE.Vector3(1,.75,1.15),rad=sz.length()*.5+.01;
-        cam.position.copy(ctr).add(dir.normalize().multiplyScalar(rad/Math.sin(cam.fov*Math.PI/360)*1.0));cam.lookAt(ctr);
-        const sh=new THREE.Mesh(BLOB_GEO,BLOB_MAT);sh.scale.set(sz.x*1.4,1,sz.z*1.4);sh.position.y=.001;if(!flat&&!p.hole)sc.add(sh);
-        r2.render(sc,cam);THUMB[k]=r2.domElement.toDataURL('image/webp',.85);sc.remove(sh);
-        $$(`.ith[data-k="${k}"]`).forEach(e=>e.style.backgroundImage=`url(${THUMB[k]})`);}
+      try{c.build(g,p,Mm(p));if(p.hole)g.traverse(n=>{if(n.isMesh)n.material=getHoleMat();});const flat=['finestra','porta','tenda','quadro','specchio','parete','tv','mensola'].includes(k);
+        THUMB[k]=kit.shot(g,flat,!flat&&!p.hole);$$(`.ith[data-k="${k}"]`).forEach(e=>e.style.backgroundImage=`url(${THUMB[k]})`);}
       catch(e){console.warn('miniatura',k,e);}
-      sc.remove(g);disposeChildren(g);}
-    if(i<keys.length)(window.requestIdleCallback||(f=>setTimeout(()=>f(null),30)))(step);
-    else{try{if(sc.environment)sc.environment.dispose();r2.dispose();r2.forceContextLoss();}catch(e){}}};
-  (window.requestIdleCallback||(f=>setTimeout(()=>f(null),30)))(step);}
+      disposeChildren(g);}
+    if(i<keys.length)idle(step);else kit.done();};
+  idle(step);}
 renderLib();$('#libSearch').oninput=e=>renderLib(e.target.value);setTimeout(catThumbs,1200);
 
 /* object props */
@@ -1351,13 +1404,14 @@ $('#glbInput').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.v
 
 /* personal library: models and photo reliefs you made, to reuse in any project.
    Cloud: library/<id> {kind, name, ...}; without cloud: localStorage. */
-const LIBKEY='officina3d-lib';let lib=[];
+const LIBKEY='officina3d-lib';let lib=[];const LIBV=()=>lib.filter(e=>e.kind!=='oggetto');
 try{lib=JSON.parse(localStorage.getItem(LIBKEY))||[];}catch(e){lib=[];}
 function saveLibLocal(){try{localStorage.setItem(LIBKEY,JSON.stringify(lib));}catch(e){toast('Spazio del browser pieno: la libreria non si è salvata');}}
 function addLib(e){const x=JSON.parse(JSON.stringify(e));x.id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);x.at=Date.now();
-  if(db)db.doc('library/'+x.id).set(x).catch(cloudErr);else{lib.unshift(x);saveLibLocal();renderLibList();}}
+  if(db)db.doc('library/'+x.id).set(x).catch(cloudErr);else{lib.unshift(x);saveLibLocal();renderLibList();}return x.id;}
+function putLib(x){if(db)db.doc('library/'+x.id).set(x).catch(cloudErr);else{const i=lib.findIndex(y=>y.id===x.id);if(i>=0)lib[i]=x;else lib.unshift(x);saveLibLocal();renderLibList();}}
 function delLib(id){if(db)db.doc('library/'+id).delete().catch(cloudErr);else{lib=lib.filter(x=>x.id!==id);saveLibLocal();renderLibList();}toast('Tolto dalla libreria');}
-function renderLibList(){const L=$('#libList');L.innerHTML='';
+function renderLibList(){const L=$('#libList');L.innerHTML='';if(objsReady)renderObjs();/* not during start-up: the cloud variables are not ready yet */const lib=LIBV();
   if(!lib.length){L.innerHTML='<div class="empty" style="border:0">Qui compaiono i modelli che importi e i rilievi che crei, da rimettere in qualsiasi progetto.</div>';return;}
   lib.forEach(e=>{const r=document.createElement('div');r.className='lrow';const a=document.createElement('button');a.className='add';a.innerHTML='<span></span><small></small>';
     a.firstChild.textContent=e.name||'Oggetto';const W=e.kind==='modello'?[e.bw,e.bd,e.bh]:[e.w,e.d,e.h];a.lastChild.textContent=(e.kind==='modello'?'modello · ':e.kind==='quadro'?'quadro · ':'rilievo · ')+W.map(cm).join('×');
@@ -1605,8 +1659,8 @@ function setCloud(s){const el=$('#cloud');el.dataset.s=s;el.lastChild.textConten
 const canon=v=>{if(Array.isArray(v))return'['+v.map(canon).join(',')+']';if(v&&typeof v==='object')return'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';return JSON.stringify(v===undefined?null:v);};
 const projBody=()=>({name:state.name||'Senza nome',room:state.room,light:state.light,measures:state.measures});
 function desired(){const m=new Map();m.set('P',canon(projBody()));state.items.forEach(it=>{if(it.ord==null)it.ord=nextOrd();m.set(it.id,canon(it));});return m;}
-function scheduleSync(){if(!db||!cloudReady||preview)return;clearTimeout(syncT);syncT=setTimeout(()=>{syncT=null;syncNow();},350);}
-function syncNow(){if(!db||!cloudReady||!pid)return;const want=desired(),base='projects/'+pid;let n=0;
+function scheduleSync(){if(lab||!db||!cloudReady||preview)return;clearTimeout(syncT);syncT=setTimeout(()=>{syncT=null;syncNow();},350);}
+function syncNow(){if(lab||!db||!cloudReady||!pid)return;const want=desired(),base='projects/'+pid;let n=0;
   want.forEach((js,k)=>{if(lastSynced.get(k)===js)return;lastSynced.set(k,js);n++;
     if(k==='P'){const body=JSON.parse(JSON.stringify(projBody()));body.updatedAt=Date.now();wq.push({k,fn:()=>db.doc(base).set(body)});}
     else{const data=JSON.parse(JSON.stringify(state.items.find(i=>i.id===k)));wq.push({k,fn:()=>db.doc(base+'/items/'+k).set(data)});}});
@@ -1625,7 +1679,7 @@ function cloudErr(e){const c=e&&e.code;setCloud('error');
   else toast('Non riesco a salvare nel cloud: il lavoro resta in questo browser'+(sbUser&&e&&e.message?' ('+String(e.message).slice(0,90)+')':''));}
 function whenDrained(fn){if(preview&&!asking)applyPreview(true);if(db&&pid&&cloudReady)syncNow();if(writing||wq.length)afterDrain=fn;else fn();}
 function busyLocally(){return asking||preview||writing||wq.length||syncT||tmr||tc.dragging||cornerDrag;}
-function reconcile(mode){if(!db||!pid||!remote.pf||!remote.itf)return;if(mode==='remote'&&busyLocally())return;if(!remote.proj)return;
+function reconcile(mode){if(lab||!db||!pid||!remote.pf||!remote.itf)return;if(mode==='remote'&&busyLocally())return;if(!remote.proj)return;
   const pd=Object.assign({},remote.proj);delete pd.updatedAt;const r=new Map();r.set('P',canon(pd));remote.items.forEach(d=>r.set(d.id,canon(d)));
   let same=r.size===lastSynced.size;if(same)for(const[k,v]of r)if(lastSynced.get(k)!==v){same=false;break;}
   if(same&&mode==='remote')return;
@@ -1634,7 +1688,7 @@ function reconcile(mode){if(!db||!pid||!remote.pf||!remote.itf)return;if(mode===
   state=s;lastSynced=r;rebuildAll();
   if(mode==='open'){hist=[JSON.stringify(state)];future=[];}else{hist.push(JSON.stringify(state));if(hist.length>50)hist.shift();future=[];toast('Progetto aggiornato');}
   persist(hist[hist.length-1]);updUndo();renderProjects();}
-function openProject(id){unsubs.forEach(u=>u());unsubs=[];pid=id;cloudReady=false;remote={proj:null,items:[],pf:false,itf:false};lastSynced=new Map();
+function openProject(id){if(lab)exitLab(true);unsubs.forEach(u=>u());unsubs=[];pid=id;cloudReady=false;remote={proj:null,items:[],pf:false,itf:false};lastSynced=new Map();
   try{localStorage.setItem(PIDKEY,id);}catch(e){}setCloud('loading');const to=setTimeout(()=>{if(!cloudReady)setCloud('slow');},10000);
   const after=()=>{if(!remote.pf||!remote.itf)return;if(!cloudReady){clearTimeout(to);
       if(!remote.proj){const other=projList.find(p=>p.id!==id);if(other)openProject(other.id);else createProject(state);return;}
@@ -1643,7 +1697,7 @@ function openProject(id){unsubs.forEach(u=>u());unsubs=[];pid=id;cloudReady=fals
   unsubs.push(db.doc('projects/'+id).onSnapshot(s=>{if(s.metadata.hasPendingWrites)return;remote.proj=s.exists?s.data():null;if(!s.metadata.fromCache)remote.pf=true;after();},e=>{clearTimeout(to);cloudErr(e);}));
   unsubs.push(db.collection('projects/'+id+'/items').onSnapshot(s=>{if(s.metadata.hasPendingWrites)return;remote.items=s.docs.filter(d=>d.exists).map(d=>d.data());if(!s.metadata.fromCache)remote.itf=true;after();},e=>{clearTimeout(to);cloudErr(e);}));
   renderProjects();}
-function createProject(s){unsubs.forEach(u=>u());unsubs=[];const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function createProject(s){if(lab)exitLab(true);unsubs.forEach(u=>u());unsubs=[];const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   pid=id;state=s;sel=[];lastSynced=new Map();cloudReady=true;rebuildAll();hist=[JSON.stringify(state)];future=[];updUndo();persist(hist[0]);
   try{localStorage.setItem(PIDKEY,id);}catch(e){}syncNow();afterDrain=()=>openProject(id);if(!writing&&!wq.length){const f=afterDrain;afterDrain=null;f();}}
 function switchProject(id){if(id===pid)return;whenDrained(()=>openProject(id));}
@@ -1667,7 +1721,7 @@ async function initCloud(){let d=null;try{if(window.claude&&typeof window.claude
   if(!d){if(!sbUser){setCloud('local');renderProjects();}if(!SBCFG)lpGo();return;}startCloud(d);}
 /* d: the artifact's db, or sbDb() (Supabase) on the website: both offer doc().set/delete/onSnapshot and collection().onSnapshot */
 let cloudUnsubs=[];
-function startCloud(d){db=d;lpSetCur(null);lpPending=null;setCloud('loading');renderProjects();let first=true,libFirst=true;const to=setTimeout(()=>{if(first)setCloud('slow');},10000);
+function startCloud(d){if(lab)exitLab(true);db=d;lpSetCur(null);lpPending=null;setCloud('loading');renderProjects();let first=true,libFirst=true;const to=setTimeout(()=>{if(first)setCloud('slow');},10000);
   cloudUnsubs.push(db.collection('library').onSnapshot(s=>{const list=s.docs.filter(x=>x.exists).map(x=>x.data()).sort((a,b)=>(b.at||0)-(a.at||0));
     if(libFirst){libFirst=false;if(!list.length&&lib.length&&db.promote)db.promote.lib(lib.slice());}lib=list;renderLibList();},e=>console.warn('libreria',e)));
   cloudUnsubs.push(db.collection('projects').onSnapshot(s=>{projList=s.docs.filter(x=>x.exists).map(x=>Object.assign({id:x.id},x.data()));renderProjects();
@@ -1904,10 +1958,10 @@ function lpGo(){if(lpReady||db)return;lpReady=true;if(lpPending){const s=lpPendi
 async function lpFlush(){clearTimeout(lpT);if(!db&&lpReady&&lpid){try{await IDB.put(lpid,JSON.stringify(state),'progetti');}catch(e){}}}
 function emptyState(){return{name:'Nuovo progetto',light:'giorno',measures:[],room:{w:4,d:3.5,h:2.7,wall:'#e9e6df',floor:'parquet',grid:true,dist:true},items:[]};}
 async function lpLoad(id){let t=null;try{t=await IDB.get(id,'progetti');}catch(e){}try{return t?migrate(JSON.parse(t)):null;}catch(e){return null;}}
-async function lpOpen(id){if(asking){toast('Aspetta che Mō finisca');return false;}if(preview)applyPreview(true);
+async function lpOpen(id){if(lab)exitLab(true);if(asking){toast('Aspetta che Mō finisca');return false;}if(preview)applyPreview(true);
   if(id===lpid)return true;captureThumb();await lpFlush();const s=await lpLoad(id);if(!s){toast('Questo progetto non si apre più');return false;}
   lpSetCur(id);state=s;sel=[];rebuildAll();hist=[JSON.stringify(state)];future=[];persist(hist[0]);updUndo();setView('3d');return true;}
-function lpNew(s){if(preview)applyPreview(true);captureThumb();lpFlush();lpSetCur(newLpid());state=s;sel=[];rebuildAll();hist=[];future=[];commit();setView('3d');}
+function lpNew(s){if(lab)exitLab(true);if(preview)applyPreview(true);captureThumb();lpFlush();lpSetCur(newLpid());state=s;sel=[];rebuildAll();hist=[];future=[];commit();setView('3d');}
 async function lpDelete(id){lpIndex=lpIndex.filter(p=>p.id!==id);lpSaveIndex();IDB.del(id,'progetti').catch(()=>{});IDB.del('l:'+id,'miniature').catch(()=>{});thumbCache.delete('l:'+id);
   if(!db&&id===lpid){lpSetCur(null);const next=lpIndex[0];if(!next||!(await lpOpen(next.id)))lpNew(emptyState());}
   renderHome();toast('Progetto eliminato');}
@@ -1929,10 +1983,10 @@ function markBackup(){const k=thumbKey();if(!k)return;const m=backups();m[k]=Dat
    and the scroll position (0..1) moves the drawing. Drawn as isometric SVG, in the brand's colours. */
 let homeOpen=!$('#home').hidden,homeT=null;const HOME=$('#home');
 const homeSoon=()=>{if(!homeOpen)return;clearTimeout(homeT);homeT=setTimeout(renderHome,150);};
-function showHome(){captureThumb();homeOpen=true;HOME.hidden=false;renderHome();HOME.scrollTop=0;homeScroll();}
+function showHome(){if(lab)exitLab(true);captureThumb();homeOpen=true;HOME.hidden=false;renderHome();HOME.scrollTop=0;homeScroll();}
 function hideHome(){homeOpen=false;HOME.hidden=true;resize();}
 const fmtDay=t=>t?new Date(t).toLocaleDateString('it-IT',{day:'numeric',month:'short'}):'';
-function renderHome(){const L=$('#hpList');L.innerHTML='';
+function renderHome(){renderHomeObjs();const L=$('#hpList');L.innerHTML='';
   const c=$('#hContinue');c.hidden=false;c.querySelector('span').textContent=state.name||'il tuo progetto';
   $('#hpNote').textContent=db?(sbUser?'Si sincronizzano da soli su tutti i tuoi dispositivi: quello che salvi resta qui.':'Salvati nel cloud: li ritrovi qui ogni volta che apri lo studio.')
     :'Salvati in questo browser: restano qui anche quando li scarichi o li riapri da un file.'+(SBCFG?' Per averli anche sul telefono, accedi in Stanza → Progetti.':'');
@@ -2052,6 +2106,91 @@ function initHome(){$('#hMoMini').src=$('.moImg').src;PH.forEach((sec,i)=>DRAW[i
   const BR=$('.top .brand');BR.setAttribute('role','button');BR.tabIndex=0;BR.title='Schermata principale';BR.onclick=showHome;
   BR.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showHome();}};
   if(homeOpen){renderHome();homeScroll();}}
+
+/* =================== laboratorio oggetti & i miei oggetti ===================
+   The workbench is its own little scene (kept in localStorage 'officina3d-banco'): while it is open, saves go there and
+   never to the open project or the cloud. Saved objects live in the library (kind 'oggetto'), so they follow the user in
+   every project and on every device when synced: {name, rooms[], items[] relative to the base centre, w,d,h, thumb}. */
+var objsReady=false,ROOMS=['Camera','Soggiorno','Cucina','Bagno','Studio','Ingresso','Bambini','Esterno'],BENCHKEY='officina3d-banco',lab=null,objFilt='',saveIds=null;
+function benchState(){try{const s=migrate(JSON.parse(localStorage.getItem(BENCHKEY)));if(s&&s.room&&s.room.bench)return s;}catch(e){}
+  return{name:'Laboratorio oggetti',light:'giorno',measures:[],room:{w:2.4,d:2.4,h:2.4,wall:'#e9e6df',floor:'banco',grid:true,dist:true,bench:true},items:[]};}
+function myObjs(){return lib.filter(e=>e.kind==='oggetto').sort((a,b)=>(b.at||0)-(a.at||0));}
+function labUI(){const on=!!lab;document.body.classList.toggle('inLab',on);$('#labBar').hidden=!on;$('#labGo').textContent=on?'Torna alla stanza':'Apri il laboratorio';$('#labSaveBtn').hidden=!on;
+  $('#labNote').innerHTML=on?'Sei nel laboratorio. Costruisci con le forme di <b>Arredi → Inventa</b> (anche i fori), con i mobili o chiedendo a <b>Mō</b>, poi premi <b>Salva oggetto</b>. La tua stanza ti aspetta così com\'era.'
+    :'Un banco di lavoro solo per creare: costruisci un oggetto, salvalo nei tuoi oggetti e mettilo dopo in qualsiasi stanza, anche in altri progetti.';
+  renderLib($('#libSearch').value);}
+function enterLab(entry){if(asking){toast('Aspetta che Mō finisca');return;}if(homeOpen)hideHome();
+  if(!lab){if(preview)applyPreview(true);if(db&&pid&&cloudReady)syncNow();captureThumb();if(walk)setView('3d');
+    lab={stash:{state:JSON.stringify(state),hist:hist.slice(),future:future.slice(),cam:camera.position.clone(),tgt:orbit.target.clone()},edit:null};
+    state=benchState();sel=[];rebuildAll();hist=[JSON.stringify(state)];future=[];updUndo();setView('3d');goTo(new THREE.Vector3(1.5,1.25,1.9),new THREE.Vector3(0,.25,0));}
+  labUI();
+  if(entry){const had=state.items.length;lab.edit=entry.id;state.items=[];sel=[];rebuildAll();placeObj(entry,true);
+    toast(had?`${entry.name} è sul banco: i pezzi che c'erano li riprendi con Annulla`:`Modifica ${entry.name}, poi premi Salva oggetto`);}
+  else toast('Laboratorio aperto: costruisci il tuo oggetto e salvalo');
+  renderObjs();}
+function exitLab(quiet){if(!lab)return;if(preview)applyPreview(true);try{localStorage.setItem(BENCHKEY,JSON.stringify(state));}catch(e){}
+  const st=lab.stash;lab=null;state=JSON.parse(st.state);hist=st.hist;future=st.future;sel=[];rebuildAll();updUndo();camera.position.copy(st.cam);orbit.target.copy(st.tgt);orbit.update();
+  labUI();renderObjs();if(db&&pid)setTimeout(()=>{if(!lab)reconcile('remote');},1200);/* catch up with changes made elsewhere meanwhile */if(!quiet)toast('Sei tornato alla stanza');}
+/* put a saved object in the open room (or on the bench), centred; several pieces stay selected together */
+function placeObj(e,quiet){const c=roomCenter(),ids=[];
+  (e.items||[]).forEach(it=>{const q=reId(JSON.parse(JSON.stringify(it)));q.ord=nextOrd();if(e.items.length===1&&e.name)q.name=e.name;q.pos=[+(c[0]+it.pos[0]).toFixed(3),+it.pos[1],+(c[1]+it.pos[2]).toFixed(3)];addRaw(q);ids.push(q.id);});
+  if(!ids.length)return;select(ids,true);commit();if(!quiet)toast(`${e.name} ${lab?'è sul banco':'è nella stanza'}${ids.length>1?': i pezzi sono selezionati insieme, spostali come uno':''}`);}
+function openSave(ids){ids=(ids||[]).filter(id=>item(id));if(!ids.length&&lab)ids=state.items.map(i=>i.id);
+  if(!ids.length){toast(lab?'Il banco è vuoto: costruisci prima qualcosa':'Seleziona prima un oggetto nella stanza');return;}
+  saveIds=ids;const ed=lab&&lab.edit&&lib.find(x=>x.id===lab.edit);
+  $('#objName').value=ed?ed.name:(ids.length===1?item(ids[0]).name:'Il mio oggetto');$('#objDlgT').textContent=ed?'Aggiorna nei miei oggetti':'Salva nei miei oggetti';
+  const rs=new Set(ed?ed.rooms||[]:[]),box=$('#objRooms');box.innerHTML='';
+  ROOMS.forEach(r=>{const b=document.createElement('button');b.type='button';b.className='rchip';b.textContent=r;b.setAttribute('aria-pressed',rs.has(r));b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');box.appendChild(b);});
+  $('#objAsNew').hidden=!ed;$('#objSave').textContent=ed?'Aggiorna':'Salva';
+  try{$('#objDlg').showModal();}catch(e){$('#objDlg').setAttribute('open','');}$('#objName').select();}
+async function objThumb(items){const waits=[],look=it=>{if(it.type==='modello')waits.push(loadModel(it).catch(()=>null));if((it.type==='scan'||it.type==='quadro')&&it.src)waits.push(loadScanAsset(it.src));(it.children||[]).forEach(look);};
+  items.forEach(look);await Promise.all(waits);
+  const g=new THREE.Group();items.forEach(it=>{const sg=new THREE.Group();sg.userData.ver=1;applyTf(sg,it);buildInto(sg,it);if(it.hole)sg.traverse(n=>{if(n.isMesh)n.material=getHoleMat();});g.add(sg);});
+  await new Promise(r=>setTimeout(r,60));/* imported models and photos attach a moment later */
+  const kit=thumbKit();try{return kit.shot(g,false,true);}finally{kit.done();g.children.forEach(disposeChildren);}}
+async function doSave(asNew){const ids=(saveIds||[]).filter(id=>item(id));saveIds=null;try{$('#objDlg').close();}catch(e){$('#objDlg').removeAttribute('open');}if(!ids.length)return;
+  const name=($('#objName').value.trim()||'Il mio oggetto').slice(0,60),rooms=$$('#objRooms .rchip[aria-pressed="true"]').map(b=>b.textContent);
+  const b=selBounds(ids),c=b.getCenter(new THREE.Vector3()),sz=b.getSize(new THREE.Vector3()),o=[c.x,Math.max(0,b.min.y),c.z];
+  const items=ids.map(id=>{const q=JSON.parse(JSON.stringify(item(id)));q.pos=[+(q.pos[0]-o[0]).toFixed(3),+(q.pos[1]-o[1]).toFixed(3),+(q.pos[2]-o[2]).toFixed(3)];return q;});
+  const e={kind:'oggetto',name,rooms,items,w:+sz.x.toFixed(3),d:+sz.z.toFixed(3),h:+sz.y.toFixed(3)};
+  try{e.thumb=await objThumb(items);}catch(err){console.warn('miniatura oggetto',err);}
+  const ed=!asNew&&lab&&lab.edit&&lib.find(x=>x.id===lab.edit);
+  if(ed){e.id=ed.id;e.at=Date.now();putLib(e);toast(`${name} aggiornato nei tuoi oggetti`);}
+  else{const id=addLib(e);if(lab)lab.edit=id;toast(`${name} salvato nei tuoi oggetti: lo trovi in Crea e nella schermata principale`);}}
+function objCard(e){const c=document.createElement('div');c.className='objCard';
+  c.innerHTML='<button type="button" class="objPut"><i class="ith"></i><b></b><small></small></button><div class="acts"><button type="button" class="btn sm" data-a="edit">Modifica</button><button type="button" class="btn sm" data-a="del">×</button></div>';
+  if(e.thumb)c.querySelector('.ith').style.backgroundImage=`url(${e.thumb})`;c.querySelector('b').textContent=e.name||'Oggetto';
+  c.querySelector('small').textContent=[`${cm(e.w||0)}×${cm(e.d||0)}×${cm(e.h||0)} cm`,(e.rooms||[]).join(', ')].filter(Boolean).join(' · ');
+  const put=c.querySelector('.objPut');put.title=lab?'Metti sul banco':'Metti nella stanza';put.onclick=()=>placeObj(e);
+  c.querySelector('[data-a=edit]').onclick=()=>enterLab(e);
+  const d=c.querySelector('[data-a=del]');d.setAttribute('aria-label','Elimina '+(e.name||'oggetto'));let arm=0;
+  d.onclick=()=>{if(Date.now()-arm>4000){arm=Date.now();d.textContent='Elimina?';d.classList.add('danger');setTimeout(()=>{d.textContent='×';d.classList.remove('danger');},4000);return;}delLib(e.id);};
+  return c;}
+function renderObjs(){const all=myObjs(),F=$('#objFilter'),G=$('#objGrid');if(!F||!G)return;
+  if(objFilt&&!all.some(e=>(e.rooms||[]).includes(objFilt)))objFilt='';F.innerHTML='';F.hidden=all.length<2;
+  [''].concat(ROOMS).forEach(r=>{const n=r?all.filter(e=>(e.rooms||[]).includes(r)).length:all.length;if(r&&!n)return;
+    const b=document.createElement('button');b.type='button';b.className='rchip';b.textContent=(r||'Tutti')+' · '+n;b.setAttribute('aria-pressed',objFilt===r);b.onclick=()=>{objFilt=r;renderObjs();};F.appendChild(b);});
+  $('#objNote').textContent=all.length?(db?'Salvati nel tuo spazio: li ritrovi in ogni progetto e su ogni dispositivo.':'Salvati in questo browser e disponibili in tutti i tuoi progetti.')+` Tocca un oggetto per metterlo ${lab?'sul banco':'nella stanza aperta'}.`
+    :'Ancora nessun oggetto. Apri il laboratorio, costruisci qualcosa e premi Salva oggetto. Puoi anche selezionare un pezzo in una stanza e premere “Salva nei miei oggetti” nella scheda Oggetto.';
+  G.innerHTML='';(objFilt?all.filter(e=>(e.rooms||[]).includes(objFilt)):all).forEach(e=>G.appendChild(objCard(e)));
+  renderHomeObjs();}
+function renderHomeObjs(){const L=$('#hoList');if(!L)return;L.innerHTML='';const all=myObjs();
+  if(!all.length){L.innerHTML='<div class="hpEmpty">Nessun oggetto ancora: apri il laboratorio, crea il tuo primo pezzo e salvalo. Resterà qui.</div>';return;}
+  const g=document.createElement('div');g.className='hpGrid';
+  all.forEach(e=>{const w=document.createElement('div');w.className='hpCard';
+    w.innerHTML='<button type="button" class="hpOpen"><div class="hpThumb"></div><div class="hpInfo"><b></b><small></small><div class="hpBadges"></div></div></button>';
+    if(e.thumb){const i=new Image();i.alt='';i.src=e.thumb;i.style.objectFit='contain';w.querySelector('.hpThumb').appendChild(i);}
+    w.querySelector('b').textContent=e.name||'Oggetto';w.querySelector('small').textContent=`${cm(e.w||0)} × ${cm(e.d||0)} × ${cm(e.h||0)} cm · tocca per metterlo in “${state.name||'progetto'}”`;
+    const bd=w.querySelector('.hpBadges');(e.rooms||[]).forEach(r=>{const s=document.createElement('span');s.className='hpBadge';s.textContent=r;bd.appendChild(s);});
+    w.querySelector('.hpOpen').onclick=()=>{hideHome();placeObj(e);};g.appendChild(w);});
+  L.appendChild(g);}
+$('#labGo').onclick=()=>lab?exitLab():enterLab();$('#labExit').onclick=()=>exitLab();$('#hoLab').onclick=()=>enterLab();
+/* the workbench button saves everything on the bench; 'Salva nei miei oggetti' in the Oggetto tab saves the selection */
+$('#labSave').onclick=$('#labSaveBtn').onclick=()=>openSave(null);
+$$('[data-saveobj]').forEach(b=>b.onclick=()=>openSave(sel.slice()));
+$('#objForm').addEventListener('submit',e=>{e.preventDefault();doSave(false);});$('#objAsNew').onclick=()=>doSave(true);
+$('#objCancel').onclick=()=>{saveIds=null;try{$('#objDlg').close();}catch(e){$('#objDlg').removeAttribute('open');}};
+objsReady=true;labUI();renderObjs();
 
 /* =================== loop =================== */
 function resize(){wake(600);const w=vp.clientWidth,h=vp.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
