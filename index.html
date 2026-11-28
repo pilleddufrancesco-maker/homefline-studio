@@ -1404,7 +1404,7 @@ async function ask(text,from){text=(text||'').trim();if(!text||asking)return{ok:
   try{const res=await sampleFn(input,opts);bubble.textContent=res.text;turns.push({role:'user',content:'RICHIESTA: '+text},{role:'assistant',content:res.text.slice(0,1500)});
     if(res.truncated)chatMsg('act','(risposta interrotta: prova a chiedere meno cose alla volta)');return{ok:true,text:res.text};}
   catch(e){const c=e&&e.code;if(e&&e.text)bubble.textContent=e.text;else if(c!=='cancelled')bubble.remove();
-    const msg={cancelled:'Fermato.',not_granted:'Hai negato l\'uso di Claude per questa app: l\'assistente resta spento.',sampling_disabled:'Claude non è disponibile per questo account.',rate_limited:'Troppe richieste o limite di utilizzo raggiunto: riprova più tardi.',session_expired:'Devi accedere di nuovo a claude.ai.',refused:'Claude non può fare questa richiesta: prova a riformularla.',image_rejected:'La foto non va bene: prova un JPG o PNG più piccolo.',prompt_too_large:'La scena è troppo grande da inviare: prova con meno oggetti.',empty_completion:'Nessuna risposta: prova a chiedere in modo più semplice.',unavailable:'JARVIS non risponde: controlla che sia acceso e ricarica la pagina.'}[c]||'Qualcosa è andato storto: riprova.';
+    const msg={cancelled:'Fermato.',not_granted:'Hai negato l\'uso di Claude per questa app: l\'assistente resta spento.',sampling_disabled:'Claude non è disponibile per questo account.',rate_limited:'Troppe richieste o limite di utilizzo raggiunto: riprova più tardi.',session_expired:'Devi accedere di nuovo a claude.ai.',refused:'Claude non può fare questa richiesta: prova a riformularla.',image_rejected:'La foto non va bene: prova un JPG o PNG più piccolo.',prompt_too_large:'La scena è troppo grande da inviare: prova con meno oggetti.',empty_completion:'Nessuna risposta: prova a chiedere in modo più semplice.',unavailable:'JARVIS non risponde: controlla che sia acceso e ricarica la pagina.'}[c]||(String(c||'').startsWith('mo_')&&e.message)||'Qualcosa è andato storto: riprova.';
     chatMsg(c==='cancelled'?'act':'err',msg);if(c==='not_granted'||c==='sampling_disabled'){sampleFn=null;$('#askSend').disabled=true;}return{ok:false,text:msg};}
   finally{setAsking(false);askPhoto=null;$('#askPhotoInfo').hidden=true;if(sampleFn)$('#askIn').disabled=false;endPreview(from);}}
 $('#askForm').addEventListener('submit',e=>{e.preventDefault();ask($('#askIn').value);});
@@ -1414,6 +1414,7 @@ $$('#sugg button').forEach(b=>b.onclick=()=>ask(b.textContent));
 $('#askPhoto').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;askPhoto=f;const i=$('#askPhotoInfo');i.hidden=false;i.textContent='Foto allegata: '+(f.name||'immagine')+' — scrivi cosa ricreare (es. "ricrea questa stanza").';};
 async function initAssistant(){let s=null;try{if(window.claude&&typeof window.claude.use==='function')s=await window.claude.use('sample');}catch(e){s=null;}
   if(!s&&jarvisHttp){sampleFn=jarvisSample;toolsOk=true;$('#askTier').hidden=true;$('#askNote').textContent='Qui sul PC Mō pensa con il cervello di JARVIS.';return;}
+  if(!s&&SBCFG){sampleFn=cloudSample;toolsOk=true;$('#askPhotoBtn').hidden=false;$('#askNote').textContent='Qui Mō pensa con Claude attraverso il tuo spazio Supabase: serve aver fatto l\'accesso con la tua email (in Progetti).';return;}
   if(!s){$('#askSend').disabled=true;$('#askNote').textContent=SITE?'Mō funziona sul PC con JARVIS acceso, aprendo il sito da http://127.0.0.1:8765/officina/ (oppure aprendo Homefline Studio su claude.ai).':'Mō funziona solo aprendo l\'app su claude.ai.';return;}sampleFn=s;
   try{const L=await s.limits();toolsOk=!!L.tools;$('#askPhotoBtn').hidden=!L.images;if(!toolsOk)$('#askNote').textContent='In questa vista Mō può solo rispondere, non modificare la scena.';}catch(e){}}
 
@@ -1467,6 +1468,36 @@ async function jarvisSample(input,opts){const sock=await jarvisSocket(),id=++jre
     if(opts&&opts.signal)opts.signal.addEventListener('abort',()=>{if(jwait.has(id))sock.send(JSON.stringify({tipo:'ferma',id}));});
     sock.send(JSON.stringify({tipo:'chiedi',id,messaggi:msgs,strumenti:tools.map(t=>({name:t.name,description:t.description,inputSchema:t.inputSchema}))}));});
   if(opts&&opts.onText)opts.onText({text:out.text,delta:out.text});return out;}
+/* Mō on the public site: the Supabase Edge Function "mo" calls Claude (its key stays there, with a spending cap),
+   the page runs the tools and sends their results back. Same contract as the claude.ai sample capability. */
+async function photoBlock(f){const bmp=await createImageBitmap(f),k=Math.min(1,1568/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');
+  c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  return{type:'image',source:{type:'base64',media_type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}};}
+const MO_EFFORT={quick:'low',default:'medium',complex:'high'};
+async function cloudSample(input,opts){opts=opts||{};const s=await sbReady,sig=opts.signal;let shown='';
+  const stop=()=>({code:'cancelled',text:shown});
+  const system=input[0].content,msgs=input.slice(1).map(m=>({role:m.role,content:m.content}));
+  if(opts.images&&opts.images.length){const last=msgs[msgs.length-1];last.content=(await Promise.all(opts.images.map(photoBlock))).concat([{type:'text',text:last.content}]);}
+  const tools=(opts.tools||[]).map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema}));
+  for(let step=0;step<10;step++){
+    const{data}=s?await s.auth.getSession():{data:null};const tok=data&&data.session&&data.session.access_token;
+    if(!tok)throw{code:'mo_login',message:'Per usare Mō sul sito accedi con la tua email: tocca Progetti e poi Accedi.',text:shown};
+    let r;try{r=await fetch(SBCFG.url+'/functions/v1/mo',{method:'POST',signal:sig,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok,apikey:SBCFG.key},
+      body:JSON.stringify({system,messages:msgs,tools,effort:MO_EFFORT[opts.modelTier]||'medium'})});}
+    catch(e){if(sig&&sig.aborted)throw stop();throw{code:'mo_rete',message:'Non raggiungo Mō: controlla la connessione, oppure la funzione "mo" non è ancora installata su Supabase.',text:shown};}
+    let j=null;try{j=await r.json();}catch(e){}
+    if(!r.ok)throw{code:r.status===429&&j&&j.errore==='occupato'?'rate_limited':'mo_'+((j&&j.errore)||r.status),
+      message:(j&&j.messaggio)||(r.status===404?'La funzione "mo" non è ancora installata su Supabase.':'Mō non risponde ('+r.status+').'),text:shown};
+    const txt=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+    if(txt){shown=(shown?shown+'\n\n':'')+txt;if(opts.onText)opts.onText({text:shown,delta:txt});}
+    if(j.stop_reason==='refusal')throw{code:'refused',text:shown};
+    if(j.stop_reason!=='tool_use')return{text:shown||'Fatto.',truncated:j.stop_reason==='max_tokens'};
+    msgs.push({role:'assistant',content:j.content});const results=[];
+    for(const b of j.content){if(b.type!=='tool_use')continue;const t=(opts.tools||[]).find(x=>x.name===b.name);let out;
+      try{out=t?await t.execute(b.input||{}):{errore:'strumento sconosciuto: '+b.name};}catch(e){out={errore:(e&&e.message)||'errore'};}
+      results.push({type:'tool_result',tool_use_id:b.id,content:JSON.stringify(out===undefined?{ok:true}:out)});}
+    msgs.push({role:'user',content:results});if(sig&&sig.aborted)throw stop();}
+  return{text:shown||'Ho fatto quello che potevo in un giro: chiedimi di continuare.',truncated:true};}
 if(SITE&&'serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(e=>console.warn('offline non disponibile',e));
 
 /* =================== cloud save (artifact db) ===================
