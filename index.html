@@ -125,6 +125,7 @@ dialog.dlg h3{margin:0;font-size:17px}
 .sc3Slot{position:relative;display:flex;flex-direction:column;gap:2px;border:1px dashed var(--line);border-radius:10px;padding:8px;cursor:pointer;background:var(--bg)}
 .sc3Slot.ok{border-style:solid;border-color:var(--accent)}.sc3Slot i{display:block;aspect-ratio:4/3;border-radius:6px;background:repeating-conic-gradient(#d9d4cb 0 25%,#efebe4 0 50%) 0 0/16px 16px center;background-size:contain;margin-bottom:4px}
 .sc3Slot b{font-size:13px}.sc3Slot small{font-size:11px;color:var(--muted)}.sc3Slot input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.sc3Check{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.45;display:flex;flex-direction:column;gap:3px}.sc3Check .ok{color:var(--ok,#2e7d4f)}.sc3Check .wa{color:#b26b00}.sc3Check .ko{color:var(--danger)}.sc3Check b{font-weight:600}
 .fotoChip{border-color:var(--accent);color:var(--ink)}.fotoChip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .foto{position:fixed;inset:0;z-index:30;background:rgba(10,10,9,.72);display:grid;place-items:center;padding:16px}
 .fotoBox{width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
@@ -414,15 +415,20 @@ input[type=range]{width:100%;accent-color:var(--accent)}
               <label class="sc3Slot" data-slot="B"><i></i><b>Dietro</b><small>facoltativa</small><input type="file" accept="image/*" capture="environment"></label>
               <label class="sc3Slot" data-slot="T"><i></i><b>Dall'alto</b><small>facoltativa</small><input type="file" accept="image/*" capture="environment"></label>
             </div>
+            <div class="sc3Check" id="sc3Check" hidden></div>
             <div class="row">
               <label class="f">Nome <input id="sc3Name" value="Oggetto scansionato"></label>
               <label class="f">Altezza vera cm <input type="number" id="sc3H" value="80" min="2" max="400"></label>
+            </div>
+            <div class="row">
+              <label class="f">Larghezza vera cm <input type="number" id="sc3W" min="1" max="600" placeholder="stima"></label>
+              <label class="f">Profondità vera cm <input type="number" id="sc3D" min="1" max="600" placeholder="stima"></label>
             </div>
             <label class="f">Sensibilità sfondo <input type="range" id="sc3Thr" min="8" max="140" value="46"></label>
             <label class="f">Forma in pianta <select id="sc3Sec"><option value="auto">Automatica (consigliata)</option><option value="round">Tonda o ovale: vasi, ciotole, lampade, tavoli tondi</option><option value="box">Squadrata: mobili, scatole, sedie</option></select></label>
             <label class="check"><input type="checkbox" id="sc3Hollow"> <span><b>Oggetto cavo</b> (ciotola, vaso, tazza, cesto, scatola aperta): lo svuoto dall'alto</span></label>
             <div class="row" id="sc3HolBox" hidden><label class="f">Spessore pareti cm <input type="number" id="sc3Wall" value="1.5" min="0.3" max="20" step="0.1"></label><label class="f">Profondità dell'incavo % <input type="number" id="sc3Dep" value="85" min="10" max="98"></label></div>
-            <label class="check"><input type="checkbox" id="sc3Deep" checked> Ricostruisci le parti incavate (sedute, ciotole, vasi): stima la profondità di ogni foto con un'intelligenza artificiale che gira nel tuo browser, le foto non escono dal dispositivo. La prima volta scarica circa 27 MB.</label>
+            <label class="check"><input type="checkbox" id="sc3Deep"> <span><b>Sperimentale:</b> scava le rientranze (sedute, nicchie) con la profondità stimata di ogni foto</span>. Stima la profondità con un'intelligenza artificiale che gira nel tuo browser, le foto non escono dal dispositivo. La prima volta scarica circa 27 MB.</label>
             <div class="actions"><button class="btn primary" id="sc3Go" type="button" disabled>Crea l'oggetto 3D</button><span class="note" id="sc3Info" style="margin:0"></span></div>
           </div>
           <div class="sep"></div>
@@ -1808,10 +1814,36 @@ function silhouette(img,thr){const max=440,k=Math.min(1,max/Math.max(img.width,i
   for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const si=(y+y0)*W+xx+x0,o=y*w+xx;m[o]=mask[si];rgb[o*3]=d[si*4];rgb[o*3+1]=d[si*4+1];rgb[o*3+2]=d[si*4+2];}
   const pv=document.createElement('canvas');pv.width=w;pv.height=h;const pd=pv.getContext('2d').createImageData(w,h);for(let o=0;o<w*h;o++){pd.data[o*4]=rgb[o*3];pd.data[o*4+1]=rgb[o*3+1];pd.data[o*4+2]=rgb[o*3+2];pd.data[o*4+3]=m[o]?255:0;}
   pv.getContext('2d').putImageData(pd,0,0);return{w,h,m,rgb,preview:pv.toDataURL('image/png'),cv:c,x0,y0,W,H};}
+/* look at the photos before building: framing, background, tilt, and whether the measures they give agree */
+function sc3Checks(){const NM={F:'davanti',S:'lato',B:'dietro',T:'dall\'alto'},L=[],H=Math.max(.02,(+$('#sc3H').value||0)/100);let block=false,ask=false;
+  Object.entries(sc3).forEach(([k,v])=>{if(!v||!v.sil)return;const s=v.sil,cut=s.x0<=1||s.y0<=1||s.x0+s.w>=s.W-1||s.y0+s.h>=s.H-1,area=s.w*s.h/(s.W*s.H);let n=0;for(let i=0;i<s.m.length;i++)n+=s.m[i];
+    if(area>.9&&n/(s.w*s.h)>.97){L.push(['ko',`Foto ${NM[k]}: non riconosco lo sfondo, scegli uno sfondo di colore diverso dall'oggetto`]);block=true;return;}
+    if(cut){L.push(['ko',`Foto ${NM[k]}: l'oggetto è tagliato dal bordo, rifalla un po' più da lontano`]);block=true;}
+    if(area<.04)L.push(['wa',`Foto ${NM[k]}: l'oggetto è piccolo nella foto, avvicinati per avere più dettagli`]);
+    if(k!=='T'&&s.h/s.H>.9){L.push(['wa',`Foto ${NM[k]}: sei molto vicino, la prospettiva deforma le misure`]);ask=true;}
+    if(k!=='T'){const third=Math.max(1,Math.floor(s.w/3)),low=(x0,x1)=>{let b=-1;for(let x=x0;x<x1;x++)for(let y=s.h-1;y>b;y--)if(s.m[y*s.w+x]){b=y;break;}return b;},l=low(0,third),r=low(s.w-third,s.w);
+      if(l>0&&r>0&&Math.abs(l-r)/s.h>.05)L.push(['wa',`Foto ${NM[k]}: sembra inclinata, tieni il telefono dritto`]);}});
+  const F=sc3.F&&sc3.F.sil,S=sc3.S&&sc3.S.sil,B=sc3.B&&sc3.B.sil,T=sc3.T&&sc3.T.sil;let est=null;
+  if(F&&S){const aF=F.w/F.h,aS=S.w/S.h;est={W:H*aF,D:H*aS};
+    if(B&&Math.abs(B.w/B.h-aF)/aF>.08){L.push(['wa','Davanti e dietro non danno la stessa larghezza: forse le foto sono a distanze diverse']);ask=true;}
+    if(T){const aE=aF/aS,aT=T.w/T.h;if(Math.abs(aT-aE)/aE>.1){L.push(['wa','La foto dall\'alto non torna con davanti e lato: le proporzioni non sono sicure']);ask=true;}}
+    if(!B&&!T&&!sectionAuto(F,S))L.push(['wa','Senza foto dietro o dall\'alto la profondità viene solo dal lato: controllala']);}
+  return{L,block,ask,est};}
+function sc3Ui(){const box=$('#sc3Check'),c=sc3Checks(),wI=$('#sc3W'),dI=$('#sc3D'),need=c.ask&&!(+wI.value>0&&+dI.value>0);
+  if(c.est){wI.placeholder='stima '+Math.round(c.est.W*100);dI.placeholder='stima '+Math.round(c.est.D*100);}
+  box.hidden=!(c.L.length||c.est);box.innerHTML='';
+  if(c.est)box.insertAdjacentHTML('beforeend',`<div><b>Misure dalle foto:</b> larghezza ${Math.round(c.est.W*100)} cm · profondità ${Math.round(c.est.D*100)} cm · altezza ${Math.round((+$('#sc3H').value||0))} cm (quella che hai scritto)</div>`);
+  c.L.forEach(([k,t])=>box.insertAdjacentHTML('beforeend',`<div class="${k}">${k==='ok'?'✓':k==='wa'?'⚠':'✕'} ${t}</div>`));
+  if(c.est&&!c.L.length)box.insertAdjacentHTML('beforeend','<div class="ok">✓ Le foto sono coerenti. Se hai un metro, controlla comunque la larghezza.</div>');
+  if(need)box.insertAdjacentHTML('beforeend','<div class="ko"><b>Non sono sicuro delle misure:</b> misura larghezza e profondità con un metro e scrivile qui sotto.</div>');
+  [wI,dI].forEach(i=>i.style.borderColor=need&&!(+i.value>0)?'var(--danger)':'');
+  $('#sc3Go').disabled=!(F_ok()&&!c.block&&!need);}
+const F_ok=()=>!!(sc3.F&&sc3.F.sil&&sc3.S&&sc3.S.sil);
+['#sc3H','#sc3W','#sc3D'].forEach(q=>$(q).addEventListener('input',()=>sc3Ui()));
 function sc3Refresh(){const thr=+$('#sc3Thr').value;Object.keys(sc3).forEach(k=>{const v=sc3[k],el=document.querySelector(`.sc3Slot[data-slot="${k}"]`);if(!v){el.classList.remove('ok');el.querySelector('i').style.backgroundImage='';return;}
   v.sil=silhouette(v.img,thr);el.classList.toggle('ok',!!v.sil);el.querySelector('i').style.backgroundImage=v.sil?`url(${v.sil.preview}),repeating-conic-gradient(#d9d4cb 0 25%,#efebe4 0 50%)`:'';
   el.querySelector('small').textContent=v.sil?'pronta':'non trovo l\'oggetto: cambia sensibilità';});
-  $('#sc3Go').disabled=!(sc3.F&&sc3.F.sil&&sc3.S&&sc3.S.sil);}
+  sc3Ui();}
 $$('.sc3Slot input').forEach(inp=>inp.onchange=e=>{const f=e.target.files&&e.target.files[0],k=e.target.closest('.sc3Slot').dataset.slot;e.target.value='';if(!f)return;
   const url=URL.createObjectURL(f),img=new Image();img.onload=()=>{sc3[k]={img};URL.revokeObjectURL(url);sc3Refresh();};img.onerror=()=>toast('Non riesco ad aprire questa foto');img.src=url;});
 $('#sc3Hollow').onchange=e=>{$('#sc3HolBox').hidden=!e.target.checked;};
@@ -1837,7 +1869,16 @@ function carveView(f,dims,view,sil){const[X,Y,Z,nx,ny,nz]=dims,id=(x,y,z)=>x+X*(
   else if(view==='S')for(let y=0;y<ny;y++)for(let z=0;z<nz;z++){const w=(z+.5)/nz,dn=at(1-w,1-(y+.5)/ny);if(dn<0)continue;ray(nx,t=>f[id(nx-t,y+1,z+1)]>0,t=>{f[id(nx-t,y+1,z+1)]=0;},dn);}
   else if(view==='T')for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){const dn=at((x+.5)/nx,(z+.5)/nz);if(dn<0)continue;ray(ny,t=>f[id(x+1,ny-t,z+1)]>0,t=>{f[id(x+1,ny-t,z+1)]=0;},dn);}};
   run();const n=P1.length;if(n<20)return false;let m1=0,m2=0;for(let i=0;i<n;i++){m1+=P1[i];m2+=P2[i];}m1/=n;m2/=n;let c=0,v1=0,v2=0;for(let i=0;i<n;i++){const a=P1[i]-m1,b=P2[i]-m2;c+=a*b;v1+=a*a;v2+=b*b;}
-  const corr=c/Math.sqrt(v1*v2||1);if(!(corr>.25))return false;pass=1;run();return true;}
+  const corr=c/Math.sqrt(v1*v2||1);if(!(corr>.5))return false;pass=1;run();return true;}
+/* signed distance to the silhouette edge, in pixels (+ inside, − outside), chamfer 3-4 both ways; outside the crop counts as background */
+function silSdf(s){if(s.sdf)return s.sdf;const w=s.w,h=s.h,N=w*h,I=1e9,din=new Float32Array(N),dout=new Float32Array(N),R2=1.4142;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;din[i]=s.m[i]?Math.min(x+1,y+1,w-x,h-y):0;dout[i]=s.m[i]?0:I;}
+  const pass=d=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;let v=d[i];if(x>0)v=Math.min(v,d[i-1]+1);if(y>0){v=Math.min(v,d[i-w]+1);if(x>0)v=Math.min(v,d[i-w-1]+R2);if(x<w-1)v=Math.min(v,d[i-w+1]+R2);}d[i]=v;}
+    for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const i=y*w+x;let v=d[i];if(x<w-1)v=Math.min(v,d[i+1]+1);if(y<h-1){v=Math.min(v,d[i+w]+1);if(x<w-1)v=Math.min(v,d[i+w+1]+R2);if(x>0)v=Math.min(v,d[i+w-1]+R2);}d[i]=v;}};
+  pass(din);pass(dout);const out=new Float32Array(N);for(let i=0;i<N;i++)out[i]=s.m[i]?din[i]-.5:-(dout[i]-.5);s.sdf=out;return out;}
+/* bilinear sample of the signed distance at normalised (u,v); far outside the crop it keeps growing negative */
+function sdfAt(s,u,v){const d=silSdf(s),w=s.w,h=s.h,x=u*w-.5,y=v*h-.5,cx=Math.min(w-1,Math.max(0,x)),cy=Math.min(h-1,Math.max(0,y)),x0=Math.floor(cx),y0=Math.floor(cy),x1=Math.min(w-1,x0+1),y1=Math.min(h-1,y0+1),fx=cx-x0,fy=cy-y0;
+  const val=(d[y0*w+x0]*(1-fx)+d[y0*w+x1]*fx)*(1-fy)+(d[y1*w+x0]*(1-fx)+d[y1*w+x1]*fx)*fy;return val-Math.hypot(x-cx,y-cy);}
 /* row extents of a silhouette: for each of n rows (top to bottom) the leftmost and rightmost object pixel (0..1), and how many separate runs */
 function rowSpans(s,n){const out=[];for(let r=0;r<n;r++){const j=Math.min(s.h-1,Math.floor((r+.5)/n*s.h));let a=-1,b=-1,runs=0,prev=0;
   for(let i=0;i<s.w;i++){const v=s.m[j*s.w+i];if(v){if(a<0)a=i;b=i;if(!prev)runs++;}prev=v;}out.push(a<0?null:{l:a/s.w,r:(b+1)/s.w,runs});}return out;}
@@ -1851,12 +1892,17 @@ function sectionAuto(F,S){const n=48,a=rowSpans(F,n),b=rowSpans(S,n);let one=0,c
   if(rd.length)return rd.reduce((x,y)=>x+y,0)/rd.length>.18;
   const mw=ws.reduce((x,y)=>x+y,0)/ws.length,sd=Math.sqrt(ws.reduce((x,y)=>x+(y-mw)*(y-mw),0)/ws.length);return sd>.08;/* without depth: only a profile that changes with height (a vase, a lamp) */}
 /* silhouettes -> voxels -> smooth field -> surface nets -> mesh with photo colours */
-function hullMesh(sil,H){const F=sil.F,S=sil.S,B=sil.B,T=sil.T,W=H*F.w/F.h,D=H*S.w/S.h,R=sil.hollow?96:84,mx=Math.max(W,H,D),nx=Math.max(6,Math.round(R*W/mx)),ny=Math.max(6,Math.round(R*H/mx)),nz=Math.max(6,Math.round(R*D/mx));
+function hullMesh(sil,H){const F=sil.F,S=sil.S,B=sil.B,T=sil.T,W=sil.Wm||H*F.w/F.h,D=sil.Dm||H*S.w/S.h,R=sil.hollow?96:84,mx=Math.max(W,H,D),nx=Math.max(6,Math.round(R*W/mx)),ny=Math.max(6,Math.round(R*H/mx)),nz=Math.max(6,Math.round(R*D/mx));
   const X=nx+2,Y=ny+2,Z=nz+2,f=new Float32Array(X*Y*Z),id=(x,y,z)=>x+X*(y+Y*z),at=(s,u,v)=>{const i=Math.min(s.w-1,Math.max(0,Math.floor(u*s.w))),j=Math.min(s.h-1,Math.max(0,Math.floor(v*s.h)));return s.m[j*s.w+i];};
-  const RF=sil.round?rowSpans(F,ny):null,RS=sil.round?rowSpans(S,ny):null;
+  const RF=sil.round?rowSpans(F,ny):null,RS=sil.round?rowSpans(S,ny):null,G=new Float32Array(X*Y*Z).fill(-W/nx),
+    kF=(W/F.w+H/F.h)/2,kS=(D/S.w+H/S.h)/2,kB=B?(W/B.w+H/B.h)/2:0,kT=T?(W/T.w+D/T.h)/2:0,hull0=new Uint8Array(X*Y*Z);
   for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const u=(x+.5)/nx,v=1-(y+.5)/ny,w=(z+.5)/nz;/* w: 0 back .. 1 front */
     let o=at(F,u,v)&&at(S,1-w,v);
-    if(o&&RF){const a=RF[ny-1-y],b=RS[ny-1-y];if(a&&b){const cx=(a.l+a.r)/2,rx=(a.r-a.l)/2,cz=1-(b.l+b.r)/2,rz=(b.r-b.l)/2,dx=(u-cx)/Math.max(1e-4,rx),dz=(w-cz)/Math.max(1e-4,rz);o=dx*dx+dz*dz<=1.02;}}if(o&&B)o=at(B,1-u,v);if(o&&T)o=at(T,u,w);f[id(x+1,y+1,z+1)]=o?1:0;}
+    let e=Infinity;if(RF){const a=RF[ny-1-y],b=RS[ny-1-y];if(a&&b){const cx=(a.l+a.r)/2,rx=(a.r-a.l)/2,cz=1-(b.l+b.r)/2,rz=(b.r-b.l)/2,dx=(u-cx)/Math.max(1e-4,rx),dz=(w-cz)/Math.max(1e-4,rz);e=(1-Math.hypot(dx,dz))*Math.min(rx*W,rz*D);if(e<-.0001)o=false;}}
+    if(o&&B)o=at(B,1-u,v);if(o&&T)o=at(T,u,w);f[id(x+1,y+1,z+1)]=o?1:0;
+    /* exact field: the nearest silhouette edge among all views, in metres (sub-voxel precise surface) */
+    let gv=Math.min(sdfAt(F,u,v)*kF,sdfAt(S,1-w,v)*kS,e);if(B)gv=Math.min(gv,sdfAt(B,1-u,v)*kB);if(T)gv=Math.min(gv,sdfAt(T,u,w)*kT);G[id(x+1,y+1,z+1)]=gv;}
+  for(let i=0;i<f.length;i++)hull0[i]=f[i]>0?1:0;
   /* concave parts: carve with the depth maps we have (top view first: bowls, seats; then the others) */
   const used=[];if(!sil.hollow&&!sil.round)[['T',T],['F',F],['B',B],['S',S]].forEach(([k,sv])=>{if(sv&&sv.dep&&carveView(f,[X,Y,Z,nx,ny,nz],k,sv))used.push(k);});
   /* hollow object: empty it from the top, keeping walls of the chosen thickness (per-slice distance to the outside) */
@@ -1872,11 +1918,12 @@ function hullMesh(sil,H){const F=sil.F,S=sil.S,B=sil.B,T=sil.T,W=H*F.w/F.h,D=H*S
     for(let h=0;h<q2.length;h++){const i=q2[h],x=i%X,z=(i/X)|0;for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,zz=z+dz;if(xx<0||zz<0||xx>=X||zz>=Z)continue;const j=xx+X*zz;if(d2[j]>d2[i]+1){d2[j]=d2[i]+1;q2.push(j);}}}
     for(let z=0;z<Z;z++)for(let x=0;x<X;x++){if(d2[x+X*z]<=wall)continue;let hit=false;for(let y=y0+1;y<=yT;y++)if(cav[id(x,y,z)]){hit=true;break;}if(!hit)continue;for(let y=yT;y>y0;y--){const i=id(x,y,z);if(cav[i])break;f[i]=0;}}
     for(let i=0;i<N3;i++)if(cav[i])f[i]=0;}
-  /* soften the voxel steps */
-  const orig=f.slice(),tmp=new Float32Array(f.length);for(let pass=0;pass<(sil.hollow?1:2);pass++)for(let ax=0;ax<3;ax++){const st=ax===0?1:ax===1?X:X*Y;tmp.set(f);for(let i=st;i<f.length-st;i++)f[i]=(tmp[i-st]+tmp[i]*2+tmp[i+st])/4;}
-  for(let i=0;i<f.length;i++)if(orig[i]>0&&f[i]<.6)f[i]=.6;/* thin parts (a vase neck, chair posts) survive the smoothing */
+  /* final field: the exact silhouette distance, minus whatever was carved or hollowed (that part smoothed, as a signed distance too) */
+  const vx=W/nx,C=new Float32Array(f.length);for(let i=0;i<f.length;i++)C[i]=hull0[i]&&!(f[i]>0)?1:0;const tmp=new Float32Array(f.length);
+  for(let pass=0;pass<2;pass++)for(let ax=0;ax<3;ax++){const st=ax===0?1:ax===1?X:X*Y;tmp.set(C);for(let i=st;i<C.length-st;i++)C[i]=(tmp[i-st]+tmp[i]*2+tmp[i+st])/4;}
+  for(let i=0;i<f.length;i++)f[i]=Math.min(G[i],(.5-C[i])*2*vx);
   for(let y=0;y<Y;y++)for(let x=0;x<X;x++)f[id(x,0,0)]=f[id(x,0,0)];
-  const iso=.5,vid=new Int32Array(X*Y*Z).fill(-1),pos=[],cs=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+  const iso=0,vid=new Int32Array(X*Y*Z).fill(-1),pos=[],cs=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
   const toW=(gx,gy,gz)=>[(gx-.5)/nx*W-W/2,(gy-.5)/ny*H,(gz-.5)/nz*D-D/2];
   for(let z=0;z<Z-1;z++)for(let y=0;y<Y-1;y++)for(let x=0;x<X-1;x++){const val=cs.map(c=>f[id(x+c[0],y+c[1],z+c[2])]);let ins=0;val.forEach((v,i)=>{if(v>iso)ins|=1<<i;});if(ins===0||ins===255)continue;
     let sx=0,sy=0,sz=0,n=0;E.forEach(([a,b])=>{if((val[a]>iso)!==(val[b]>iso)){const t=(iso-val[a])/(val[b]-val[a]);sx+=cs[a][0]+(cs[b][0]-cs[a][0])*t;sy+=cs[a][1]+(cs[b][1]-cs[a][1])*t;sz+=cs[a][2]+(cs[b][2]-cs[a][2])*t;n++;}});
@@ -1888,11 +1935,15 @@ function hullMesh(sil,H){const F=sil.F,S=sil.S,B=sil.B,T=sil.T,W=H*F.w/F.h,D=H*S
   if(!idx.length)throw new Error('La forma è vuota: controlla le foto e l\'altezza');
   /* two rounds of smoothing keep the shape but remove the grid look */
   const P=new Float32Array(pos),nb=Array.from({length:P.length/3},()=>new Set());for(let i=0;i<idx.length;i+=3)for(let k=0;k<3;k++){nb[idx[i+k]].add(idx[i+(k+1)%3]);nb[idx[i+k]].add(idx[i+(k+2)%3]);}
-  for(let it=0;it<(sil.hollow?3:2);it++){const Q=P.slice();nb.forEach((s,i)=>{if(!s.size)return;let ax=0,ay=0,az=0;s.forEach(j=>{ax+=Q[j*3];ay+=Q[j*3+1];az+=Q[j*3+2];});const k=s.size;P[i*3]=Q[i*3]*.5+ax/k*.5;P[i*3+1]=Math.max(0,Q[i*3+1]*.5+ay/k*.5);P[i*3+2]=Q[i*3+2]*.5+az/k*.5;});}
+  /* Taubin smoothing (shrink then grow back): smooths without thinning legs and necks */
+  [[.5,1],[-.53,1]].concat(sil.hollow?[[.5,1],[-.53,1]]:[]).forEach(([lam])=>{const Q=P.slice();nb.forEach((s,i)=>{if(!s.size)return;let ax=0,ay=0,az=0;s.forEach(j=>{ax+=Q[j*3];ay+=Q[j*3+1];az+=Q[j*3+2];});const k=s.size;P[i*3]=Q[i*3]+lam*(ax/k-Q[i*3]);P[i*3+1]=Math.max(0,Q[i*3+1]+lam*(ay/k-Q[i*3+1]));P[i*3+2]=Q[i*3+2]+lam*(az/k-Q[i*3+2]);});});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setIndex(idx);g.computeVertexNormals();
   /* colour from the photos, weighted by which way the surface faces */
   const nrm=g.attributes.normal,col=new Float32Array(P.length),avg=s=>{let r=0,gg=0,b=0,n=0;for(let o=0;o<s.w*s.h;o++)if(s.m[o]){r+=s.rgb[o*3];gg+=s.rgb[o*3+1];b+=s.rgb[o*3+2];n++;}return[r/n,gg/n,b/n];},AV=avg(F);
-  const pick=(s,u,v)=>{const i=Math.min(s.w-1,Math.max(0,Math.floor(u*s.w))),j=Math.min(s.h-1,Math.max(0,Math.floor(v*s.h))),o=j*s.w+i;return s.m[o]?[s.rgb[o*3],s.rgb[o*3+1],s.rgb[o*3+2]]:null;};
+  /* colour from just inside the object: edge pixels are mixed with the background */
+  const pick=(s,u,v)=>{const d=silSdf(s),i0=Math.min(s.w-1,Math.max(0,Math.floor(u*s.w))),j0=Math.min(s.h-1,Math.max(0,Math.floor(v*s.h)));let best=-1,bd=-1e9;
+    for(let dj=-3;dj<=3;dj++)for(let di=-3;di<=3;di++){const i=i0+di,j=j0+dj;if(i<0||j<0||i>=s.w||j>=s.h)continue;const o=j*s.w+i,sc=Math.min(d[o],2)-.15*Math.hypot(di,dj);if(s.m[o]&&sc>bd){bd=sc;best=o;}}
+    return best<0?null:[s.rgb[best*3],s.rgb[best*3+1],s.rgb[best*3+2]];};
   for(let i=0;i<P.length/3;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],nX=nrm.getX(i),nY=nrm.getY(i),nZ=nrm.getZ(i),u=(x+W/2)/W,v=1-y/H,w=(z+D/2)/D;
     const src=[[Math.max(0,nZ)**2,pick(F,u,v)],[Math.max(0,-nZ)**2,B?pick(B,1-u,v):pick(F,u,v)],[nX*nX,pick(S,1-w,v)],[T?Math.max(0,nY)**2:0,T?pick(T,u,w):null]];
     let r=0,gg=0,b=0,k=0;src.forEach(([wt,c])=>{if(wt>0&&c){r+=c[0]*wt;gg+=c[1]*wt;b+=c[2]*wt;k+=wt;}});const c=k?[r/k,gg/k,b/k]:AV,cc=new THREE.Color(c[0]/255,c[1]/255,c[2]/255).convertSRGBToLinear();
@@ -1904,6 +1955,7 @@ $('#sc3Go').onclick=async()=>{const H=Math.max(.02,(+$('#sc3H').value||80)/100),
     if($('#sc3Deep').checked){try{info.textContent=depthPipe?'Misuro la profondità delle foto…':'Scarico il modello per la profondità (circa 27 MB, solo la prima volta)…';
         for(const[k,v]of Object.entries(sil))if(v){info.textContent=`Misuro la profondità: foto ${{F:'davanti',S:'lato',B:'dietro',T:'dall\'alto'}[k]}…`;await depthFor(v);}}
       catch(e){console.warn('profondità',e);info.textContent='Profondità non disponibile qui: uso solo le sagome';await new Promise(r=>setTimeout(r,900));}}
+    const wm=+$('#sc3W').value,dm=+$('#sc3D').value;if(wm>0)sil.Wm=wm/100;if(dm>0)sil.Dm=dm/100;
     const sec=$('#sc3Sec').value;sil.round=sec==='round'||(sec==='auto'&&!sil.T&&sectionAuto(sil.F,sil.S));
     if($('#sc3Hollow').checked)sil.hollow={wall:Math.max(.003,(+$('#sc3Wall').value||1.5)/100),depth:Math.min(.98,Math.max(.1,(+$('#sc3Dep').value||85)/100))};
     info.textContent='Creo la forma 3D…';await new Promise(r=>setTimeout(r,30));const r=hullMesh(sil,H);info.textContent='Salvo l\'oggetto…';
