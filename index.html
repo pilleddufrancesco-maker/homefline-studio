@@ -407,7 +407,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <div class="pane" data-pane="scan" hidden>
           <div class="labCard">
             <h2 style="margin:0">Scanner 3D da foto</h2>
-            <p class="note" style="margin:0">Per gli oggetti cavi (ciotole, vasi, sedute) la foto <b>dall'alto</b> è la più importante. Metti l'oggetto davanti a un muro o un pavimento chiaro e uniforme. Fotografalo intero, centrato, da circa 1,5–2 m e sempre alla stessa distanza: <b>davanti</b> e <b>dal lato destro</b>. Se puoi, anche <b>dietro</b> e <b>dall'alto</b> (con il davanti in basso nella foto): la forma viene più precisa.</p>
+            <p class="note" style="margin:0">Per gli oggetti cavi (ciotole, vasi, sedute) la foto <b>dall'alto</b> è la più importante. Metti l'oggetto davanti a un muro o un pavimento uniforme e di colore diverso dall'oggetto (un vaso bianco su un telo scuro). Fotografalo intero, centrato, da circa 1,5–2 m e sempre alla stessa distanza: <b>davanti</b> e <b>dal lato destro</b>. Se puoi, anche <b>dietro</b> e <b>dall'alto</b> (con il davanti in basso nella foto): la forma viene più precisa.</p>
             <div class="sc3Grid">
               <label class="sc3Slot" data-slot="F"><i></i><b>Davanti</b><small>obbligatoria</small><input type="file" accept="image/*" capture="environment"></label>
               <label class="sc3Slot" data-slot="S"><i></i><b>Lato destro</b><small>obbligatoria</small><input type="file" accept="image/*" capture="environment"></label>
@@ -419,6 +419,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
               <label class="f">Altezza vera cm <input type="number" id="sc3H" value="80" min="2" max="400"></label>
             </div>
             <label class="f">Sensibilità sfondo <input type="range" id="sc3Thr" min="8" max="140" value="46"></label>
+            <label class="f">Forma in pianta <select id="sc3Sec"><option value="auto">Automatica (consigliata)</option><option value="round">Tonda o ovale: vasi, ciotole, lampade, tavoli tondi</option><option value="box">Squadrata: mobili, scatole, sedie</option></select></label>
             <label class="check"><input type="checkbox" id="sc3Hollow"> <span><b>Oggetto cavo</b> (ciotola, vaso, tazza, cesto, scatola aperta): lo svuoto dall'alto</span></label>
             <div class="row" id="sc3HolBox" hidden><label class="f">Spessore pareti cm <input type="number" id="sc3Wall" value="1.5" min="0.3" max="20" step="0.1"></label><label class="f">Profondità dell'incavo % <input type="number" id="sc3Dep" value="85" min="10" max="98"></label></div>
             <label class="check"><input type="checkbox" id="sc3Deep" checked> Ricostruisci le parti incavate (sedute, ciotole, vasi): stima la profondità di ogni foto con un'intelligenza artificiale che gira nel tuo browser, le foto non escono dal dispositivo. La prima volta scarica circa 27 MB.</label>
@@ -1791,7 +1792,7 @@ let newArm=0;$('#pNew').onclick=e=>{const b=e.currentTarget;
 /* =================== scanner 3D (visual hull) =================== */
 const sc3={F:null,S:null,B:null,T:null};
 /* object silhouette: same background removal as the photo relief (flood fill from the borders, biggest blob), cropped */
-function silhouette(img,thr){const max=300,k=Math.min(1,max/Math.max(img.width,img.height)),W=Math.max(1,Math.round(img.width*k)),H=Math.max(1,Math.round(img.height*k));
+function silhouette(img,thr){const max=440,k=Math.min(1,max/Math.max(img.width,img.height)),W=Math.max(1,Math.round(img.width*k)),H=Math.max(1,Math.round(img.height*k));
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(img,0,0,W,H);const d=x.getImageData(0,0,W,H).data,N=W*H,mask=new Uint8Array(N);
   const b=Math.max(2,Math.round(Math.min(W,H)*.03));let r=0,g=0,bl=0,n=0;for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++)if(xx<b||y<b||y>=H-b||xx>=W-b){const i=(y*W+xx)*4;r+=d[i];g+=d[i+1];bl+=d[i+2];n++;}
   r/=n;g/=n;bl/=n;const t2=thr*thr,near=i=>{const q=i*4,dr=d[q]-r,dg=d[q+1]-g,db=d[q+2]-bl;return dr*dr+dg*dg+db*db<t2;};
@@ -1828,7 +1829,7 @@ async function depthFor(sil){const p=await getDepth(),out=await p(p.RawImage.fro
    always keeping the far 20 % of what the silhouettes left, so the depth guess can dig a seat or a bowl but not a hole */
 function carveView(f,dims,view,sil){const[X,Y,Z,nx,ny,nz]=dims,id=(x,y,z)=>x+X*(y+Y*z),K=.92,at=(u,v)=>{const i=Math.min(sil.w-1,Math.max(0,Math.floor(u*sil.w))),j=Math.min(sil.h-1,Math.max(0,Math.floor(v*sil.h))),o=j*sil.w+i;return sil.m[o]?sil.dep[o]:-1;};
   let pass=0;const P1=[],P2=[];/* pass 0: collect (depth, hull nearness) pairs; pass 1: carve */
-  const ray=(len,get,set,dn)=>{let a=-1,b=-1;for(let t=0;t<len;t++)if(get(t)){if(a<0)a=t;b=t;}if(a<0)return;if(pass===0){P1.push(dn);P2.push(1-a/len);return;}
+  const ray=(len,get,set,dn)=>{let a=-1,b=-1;for(let t=0;t<len;t++)if(get(t)){if(a<0)a=t;b=t;}if(a<0||b-a+1<8)return;/* thin parts (a neck, a leg) are never carved */if(pass===0){P1.push(dn);P2.push(1-a/len);return;}
     const surf=Math.floor((1-dn)*K*len),keep=a+Math.max(1,Math.ceil((b-a+1)*.8));for(let t=a;t<Math.min(surf,keep,b);t++)set(t);};
   const run=()=>{
   if(view==='F'||view==='B')for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const u=(x+.5)/nx,v=1-(y+.5)/ny,dn=view==='F'?at(u,v):at(1-u,v);if(dn<0)continue;
@@ -1837,13 +1838,27 @@ function carveView(f,dims,view,sil){const[X,Y,Z,nx,ny,nz]=dims,id=(x,y,z)=>x+X*(
   else if(view==='T')for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){const dn=at((x+.5)/nx,(z+.5)/nz);if(dn<0)continue;ray(ny,t=>f[id(x+1,ny-t,z+1)]>0,t=>{f[id(x+1,ny-t,z+1)]=0;},dn);}};
   run();const n=P1.length;if(n<20)return false;let m1=0,m2=0;for(let i=0;i<n;i++){m1+=P1[i];m2+=P2[i];}m1/=n;m2/=n;let c=0,v1=0,v2=0;for(let i=0;i<n;i++){const a=P1[i]-m1,b=P2[i]-m2;c+=a*b;v1+=a*a;v2+=b*b;}
   const corr=c/Math.sqrt(v1*v2||1);if(!(corr>.25))return false;pass=1;run();return true;}
+/* row extents of a silhouette: for each of n rows (top to bottom) the leftmost and rightmost object pixel (0..1), and how many separate runs */
+function rowSpans(s,n){const out=[];for(let r=0;r<n;r++){const j=Math.min(s.h-1,Math.floor((r+.5)/n*s.h));let a=-1,b=-1,runs=0,prev=0;
+  for(let i=0;i<s.w;i++){const v=s.m[j*s.w+i];if(v){if(a<0)a=i;b=i;if(!prev)runs++;}prev=v;}out.push(a<0?null:{l:a/s.w,r:(b+1)/s.w,runs});}return out;}
+/* round (lathe-like, elliptic sections) when front and side tell the same story: one solid run per row and similar width profiles */
+function sectionAuto(F,S){const n=48,a=rowSpans(F,n),b=rowSpans(S,n);let one=0,cnt=0,diff=0;const ma=Math.max(...a.map(x=>x?x.r-x.l:0)),mb=Math.max(...b.map(x=>x?x.r-x.l:0)),ws=[];
+  for(let i=0;i<n;i++){if(!a[i]||!b[i])continue;cnt++;if(a[i].runs===1&&b[i].runs===1)one++;diff+=Math.abs((a[i].r-a[i].l)/ma-(b[i].r-b[i].l)/mb);ws.push((a[i].r-a[i].l)/ma);}
+  if(!(cnt>6&&one/cnt>.6&&diff/cnt<.1))return false;/* the two views disagree: not a solid of revolution */
+  /* the front depth tells round (centre nearer than the edges) from flat (a box face) */
+  const rd=[F,S].filter(v=>v.dep).map(v=>{let k=0,t=0;for(let r=Math.floor(v.h*.25);r<v.h*.75;r+=2){let l=-1,rr=-1;for(let i=0;i<v.w;i++)if(v.m[r*v.w+i]){if(l<0)l=i;rr=i;}if(rr-l<8)continue;
+      const w=rr-l,c=v.dep[r*v.w+Math.round(l+w/2)],e=(v.dep[r*v.w+Math.round(l+w*.08)]+v.dep[r*v.w+Math.round(rr-w*.08)])/2;t+=c-e;k++;}return k?t/k:null;}).filter(x=>x!=null);
+  if(rd.length)return rd.reduce((x,y)=>x+y,0)/rd.length>.18;
+  const mw=ws.reduce((x,y)=>x+y,0)/ws.length,sd=Math.sqrt(ws.reduce((x,y)=>x+(y-mw)*(y-mw),0)/ws.length);return sd>.08;/* without depth: only a profile that changes with height (a vase, a lamp) */}
 /* silhouettes -> voxels -> smooth field -> surface nets -> mesh with photo colours */
-function hullMesh(sil,H){const F=sil.F,S=sil.S,B=sil.B,T=sil.T,W=H*F.w/F.h,D=H*S.w/S.h,R=sil.hollow?80:64,mx=Math.max(W,H,D),nx=Math.max(6,Math.round(R*W/mx)),ny=Math.max(6,Math.round(R*H/mx)),nz=Math.max(6,Math.round(R*D/mx));
+function hullMesh(sil,H){const F=sil.F,S=sil.S,B=sil.B,T=sil.T,W=H*F.w/F.h,D=H*S.w/S.h,R=sil.hollow?96:84,mx=Math.max(W,H,D),nx=Math.max(6,Math.round(R*W/mx)),ny=Math.max(6,Math.round(R*H/mx)),nz=Math.max(6,Math.round(R*D/mx));
   const X=nx+2,Y=ny+2,Z=nz+2,f=new Float32Array(X*Y*Z),id=(x,y,z)=>x+X*(y+Y*z),at=(s,u,v)=>{const i=Math.min(s.w-1,Math.max(0,Math.floor(u*s.w))),j=Math.min(s.h-1,Math.max(0,Math.floor(v*s.h)));return s.m[j*s.w+i];};
+  const RF=sil.round?rowSpans(F,ny):null,RS=sil.round?rowSpans(S,ny):null;
   for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const u=(x+.5)/nx,v=1-(y+.5)/ny,w=(z+.5)/nz;/* w: 0 back .. 1 front */
-    let o=at(F,u,v)&&at(S,1-w,v);if(o&&B)o=at(B,1-u,v);if(o&&T)o=at(T,u,w);f[id(x+1,y+1,z+1)]=o?1:0;}
+    let o=at(F,u,v)&&at(S,1-w,v);
+    if(o&&RF){const a=RF[ny-1-y],b=RS[ny-1-y];if(a&&b){const cx=(a.l+a.r)/2,rx=(a.r-a.l)/2,cz=1-(b.l+b.r)/2,rz=(b.r-b.l)/2,dx=(u-cx)/Math.max(1e-4,rx),dz=(w-cz)/Math.max(1e-4,rz);o=dx*dx+dz*dz<=1.02;}}if(o&&B)o=at(B,1-u,v);if(o&&T)o=at(T,u,w);f[id(x+1,y+1,z+1)]=o?1:0;}
   /* concave parts: carve with the depth maps we have (top view first: bowls, seats; then the others) */
-  const used=[];if(!sil.hollow)[['T',T],['F',F],['B',B],['S',S]].forEach(([k,sv])=>{if(sv&&sv.dep&&carveView(f,[X,Y,Z,nx,ny,nz],k,sv))used.push(k);});
+  const used=[];if(!sil.hollow&&!sil.round)[['T',T],['F',F],['B',B],['S',S]].forEach(([k,sv])=>{if(sv&&sv.dep&&carveView(f,[X,Y,Z,nx,ny,nz],k,sv))used.push(k);});
   /* hollow object: empty it from the top, keeping walls of the chosen thickness (per-slice distance to the outside) */
   const hol=sil.hollow;if(hol){const vox=W/nx,wall=Math.max(4,Math.round(hol.wall/vox)),y0=Math.max(1,Math.round(ny*(1-hol.depth))),N3=X*Y*Z,dist=new Int32Array(N3),q=new Int32Array(N3);let qt=0;
     /* 3D distance from the outside: everything deeper than the wall becomes the cavity (same thickness everywhere, bottom too) */
@@ -1858,7 +1873,8 @@ function hullMesh(sil,H){const F=sil.F,S=sil.S,B=sil.B,T=sil.T,W=H*F.w/F.h,D=H*S
     for(let z=0;z<Z;z++)for(let x=0;x<X;x++){if(d2[x+X*z]<=wall)continue;let hit=false;for(let y=y0+1;y<=yT;y++)if(cav[id(x,y,z)]){hit=true;break;}if(!hit)continue;for(let y=yT;y>y0;y--){const i=id(x,y,z);if(cav[i])break;f[i]=0;}}
     for(let i=0;i<N3;i++)if(cav[i])f[i]=0;}
   /* soften the voxel steps */
-  const tmp=new Float32Array(f.length);for(let pass=0;pass<(sil.hollow?1:2);pass++)for(let ax=0;ax<3;ax++){const st=ax===0?1:ax===1?X:X*Y;tmp.set(f);for(let i=st;i<f.length-st;i++)f[i]=(tmp[i-st]+tmp[i]*2+tmp[i+st])/4;}
+  const orig=f.slice(),tmp=new Float32Array(f.length);for(let pass=0;pass<(sil.hollow?1:2);pass++)for(let ax=0;ax<3;ax++){const st=ax===0?1:ax===1?X:X*Y;tmp.set(f);for(let i=st;i<f.length-st;i++)f[i]=(tmp[i-st]+tmp[i]*2+tmp[i+st])/4;}
+  for(let i=0;i<f.length;i++)if(orig[i]>0&&f[i]<.6)f[i]=.6;/* thin parts (a vase neck, chair posts) survive the smoothing */
   for(let y=0;y<Y;y++)for(let x=0;x<X;x++)f[id(x,0,0)]=f[id(x,0,0)];
   const iso=.5,vid=new Int32Array(X*Y*Z).fill(-1),pos=[],cs=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
   const toW=(gx,gy,gz)=>[(gx-.5)/nx*W-W/2,(gy-.5)/ny*H,(gz-.5)/nz*D-D/2];
@@ -1882,19 +1898,20 @@ function hullMesh(sil,H){const F=sil.F,S=sil.S,B=sil.B,T=sil.T,W=H*F.w/F.h,D=H*S
     let r=0,gg=0,b=0,k=0;src.forEach(([wt,c])=>{if(wt>0&&c){r+=c[0]*wt;gg+=c[1]*wt;b+=c[2]*wt;k+=wt;}});const c=k?[r/k,gg/k,b/k]:AV,cc=new THREE.Color(c[0]/255,c[1]/255,c[2]/255).convertSRGBToLinear();
     col[i*3]=cc.r;col[i*3+1]=cc.g;col[i*3+2]=cc.b;}
   g.setAttribute('color',new THREE.BufferAttribute(col,3));
-  return{mesh:new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,side:THREE.DoubleSide})),W,H,D,tris:idx.length/3,used};}
+  return{mesh:new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,side:THREE.DoubleSide})),W,H,D,tris:idx.length/3,used,round:!!sil.round};}
 $('#sc3Go').onclick=async()=>{const H=Math.max(.02,(+$('#sc3H').value||80)/100),info=$('#sc3Info'),btn=$('#sc3Go');btn.disabled=true;
   try{const sil={F:sc3.F.sil,S:sc3.S.sil,B:sc3.B&&sc3.B.sil,T:sc3.T&&sc3.T.sil};Object.values(sil).forEach(v=>{if(v)v.dep=null;});
     if($('#sc3Deep').checked){try{info.textContent=depthPipe?'Misuro la profondità delle foto…':'Scarico il modello per la profondità (circa 27 MB, solo la prima volta)…';
         for(const[k,v]of Object.entries(sil))if(v){info.textContent=`Misuro la profondità: foto ${{F:'davanti',S:'lato',B:'dietro',T:'dall\'alto'}[k]}…`;await depthFor(v);}}
       catch(e){console.warn('profondità',e);info.textContent='Profondità non disponibile qui: uso solo le sagome';await new Promise(r=>setTimeout(r,900));}}
+    const sec=$('#sc3Sec').value;sil.round=sec==='round'||(sec==='auto'&&!sil.T&&sectionAuto(sil.F,sil.S));
     if($('#sc3Hollow').checked)sil.hollow={wall:Math.max(.003,(+$('#sc3Wall').value||1.5)/100),depth:Math.min(.98,Math.max(.1,(+$('#sc3Dep').value||85)/100))};
     info.textContent='Creo la forma 3D…';await new Promise(r=>setTimeout(r,30));const r=hullMesh(sil,H);info.textContent='Salvo l\'oggetto…';
     const text=await new Promise((res,rej)=>{try{new THREE.GLTFExporter().parse(r.mesh,j=>res(JSON.stringify(j)),{binary:false});}catch(e){rej(e);}});
     const m=prepModel(await parseGltf(text)),where=await storeModelText(text),name=($('#sc3Name').value.trim()||'Oggetto scansionato').slice(0,60);modelCache.set(modelKey(where),Promise.resolve(m));
     const e=Object.assign({kind:'modello',name,bw:m.size[0],bh:m.size[1],bd:m.size[2],tris:m.tris},where);addLib(e);const p=placeModel(e);if(p){p.scaleOk=true;commit();}
-    const NM={F:'davanti',S:'lato',B:'dietro',T:'dall\'alto'},skipped=Object.keys(sil).filter(k=>sil[k]&&sil[k].dep&&!r.used.includes(k));
-    info.textContent=`${name}: ${cm(r.W)} × ${cm(r.D)} × ${cm(r.H)} cm, ${r.tris.toLocaleString('it-IT')} triangoli.`+(r.used.length?` Incavi scavati con la profondità delle foto ${r.used.map(k=>NM[k]).join(', ')}.`:'')+(skipped.length?` Profondità ignorata per ${skipped.map(k=>NM[k]).join(', ')} (non era coerente con le sagome).`:'')+(sil.hollow?' Svuotato dall\'alto.':'')+' È anche tra i tuoi oggetti importati.';r.mesh.geometry.dispose();}
+    const NM={F:'davanti',S:'lato',B:'dietro',T:'dall\'alto'},skipped=r.round||sil.hollow?[]:Object.keys(sil).filter(k=>sil[k]&&sil[k].dep&&!r.used.includes(k));
+    info.textContent=`${name}: ${cm(r.W)} × ${cm(r.D)} × ${cm(r.H)} cm, ${r.tris.toLocaleString('it-IT')} triangoli.`+(r.used.length?` Incavi scavati con la profondità delle foto ${r.used.map(k=>NM[k]).join(', ')}.`:'')+(skipped.length?` Profondità ignorata per ${skipped.map(k=>NM[k]).join(', ')} (non era coerente con le sagome).`:'')+(sil.hollow?' Svuotato dall\'alto.':'')+(r.round?' Sezione tonda.':' Sezione squadrata.')+' È anche tra i tuoi oggetti importati.';r.mesh.geometry.dispose();}
   catch(err){console.warn('scanner 3D',err);info.textContent=(err&&err.message)||'Non riesco a creare l\'oggetto: riprova con altre foto';}
   btn.disabled=false;};
 
