@@ -112,6 +112,14 @@ dialog.dlg{border:1px solid var(--line);border-radius:14px;background:var(--pane
 dialog.dlg::backdrop{background:rgba(0,0,0,.45)}
 dialog.dlg form{display:flex;flex-direction:column;gap:12px}
 dialog.dlg h3{margin:0;font-size:17px}
+.fotoChip{border-color:var(--accent);color:var(--ink)}.fotoChip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.foto{position:fixed;inset:0;z-index:30;background:rgba(10,10,9,.72);display:grid;place-items:center;padding:16px}
+.fotoBox{width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.fotoHead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.fotoHead .seg button{font-size:12.5px}.fotoHead span{order:3;flex-basis:100%}.fotoHead b{font-size:15px}.fotoHead span{flex:1;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.fotoStage{position:relative;min-height:0;flex:1;display:grid;place-items:center;background:#1b1a18;border-radius:10px;overflow:hidden}
+.fotoStage canvas{display:block;max-width:100%;max-height:calc(100vh - 230px);width:auto;height:auto}
+.fotoBar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.fotoBar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.fotoFoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}.fotoFoot .note{margin:0;max-width:60ch}
 .item{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 8px;text-align:left;display:flex;flex-direction:column;gap:3px}
 .item:hover{border-color:var(--accent)}
 .item b{font-weight:600;font-size:13px}
@@ -311,6 +319,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         </div>
         <button class="chip" id="multiBtn" aria-pressed="false" title="Seleziona più oggetti (anche Maiusc+clic)">Multipla</button>
         <button class="chip" id="snapBtn" aria-pressed="true" title="Aggancia a 5 cm e 15°">Calamita</button>
+        <button class="chip fotoChip" id="fotoBtn" type="button" title="Calcola un'immagine della stanza con la luce vera">Foto realistica</button>
         <button class="chip" id="clearMeasures" hidden>Cancella misure</button>
         <button class="chip" id="toolDone" hidden aria-pressed="true">Fine</button>
       </div>
@@ -646,6 +655,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <footer class="hFoot">Homefline Studio · Dai forma alle tue idee.</footer>
   </div>
   <div class="toast" id="toast" hidden></div>
+  <div class="foto" id="foto" hidden role="dialog" aria-modal="true" aria-labelledby="fotoT">
+    <div class="fotoBox">
+      <div class="fotoHead"><b id="fotoT">Foto realistica</b><div class="seg" role="group" aria-label="Inquadratura"><button type="button" data-fm="dentro" aria-pressed="true">Dentro la stanza</button><button type="button" data-fm="vista" aria-pressed="false">Come la vista 3D</button></div><span id="fotoInfo" aria-live="polite"></span><button class="btn sm" id="fotoClose" type="button">Chiudi</button></div>
+      <div class="fotoStage"><canvas id="fotoCvs"></canvas></div>
+      <div class="fotoBar" aria-hidden="true"><i id="fotoProg"></i></div>
+      <div class="fotoFoot"><p class="note" id="fotoNote">La luce rimbalza davvero su pareti, pavimento e mobili: più aspetti, più la foto diventa pulita. “Dentro la stanza” fotografa ad altezza d'occhi da un angolo, con tutte le pareti; “Come la vista 3D” usa la tua inquadratura.</p>
+        <div class="actions"><button class="btn" id="fotoStop" type="button">Basta così</button><button class="btn primary" id="fotoSave" type="button" disabled>Salva foto</button></div></div>
+    </div>
+  </div>
   <dialog class="dlg" id="objDlg"><form id="objForm">
     <h3 id="objDlgT">Salva nei miei oggetti</h3>
     <label class="f">Nome <input id="objName" maxlength="60" autocomplete="off"></label>
@@ -654,6 +672,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   </form></dialog>
 </div>
 
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.18/build/index.module.js",
+  "three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.28/build/index.module.js"}}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
@@ -2187,6 +2211,61 @@ function initHome(){$('#hMoMini').src=$('.moImg').src;PH.forEach((sec,i)=>DRAW[i
   const BR=$('.top .brand');BR.setAttribute('role','button');BR.tabIndex=0;BR.title='Schermata principale';BR.onclick=showHome;
   BR.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showHome();}};
   if(homeOpen){renderHome();homeScroll();}}
+
+/* =================== Foto realistica ===================
+   The visible room (no helpers, labels or the fake contact shadows) is exported as glTF and path traced in its own
+   canvas with a modern three.js (r187) and three-gpu-pathtracer: light bounces for real, lamps and glowing globes light
+   the room, the interior HDRI fills the rest. Libraries come from the CDN through the import map, only on the first photo. */
+let fotoRun=null,fotoMode='dentro';
+/* eye-level camera in the corner that sees most of the room (preferring the front), like an interior photo */
+function insideShot(){const P=roomPoly(),B=polyBox(P),c=roomCenter(),cands=[[B.maxX,B.maxZ],[B.minX,B.maxZ],[B.maxX,B.minZ],[B.minX,B.minZ]];let best=null,bd=-1;
+  cands.forEach(([x,z])=>{const px=x+(c[0]-x)*.12+(x>c[0]?-.35:.35),pz=z+(c[1]-z)*.12+(z>c[1]?-.35:.35);if(!inPoly(px,pz,P))return;const hit=state.items.some(it=>it.pos[1]<.4&&it.h>.3&&!it.hole&&Math.hypot(it.pos[0]-px,it.pos[2]-pz)<Math.max(it.w,it.d)/2+.4);
+    const d=Math.hypot(px-c[0],pz-c[1])+(z>c[1]?2:0)-(hit?1.5:0);/* from the front of the room, and not right behind a piece of furniture */if(d>bd){bd=d;best=[px,pz];}});
+  if(!best)best=[c[0],c[1]+.5];const cam=new THREE.PerspectiveCamera(62,1.6,.05,100);cam.position.set(best[0],Math.min(1.5,state.room.h*.56),best[1]);
+  cam.lookAt(c[0]+(c[0]-best[0])*.15,.85,c[1]+(c[1]-best[1])*.15);return{fov:62,p:cam.position.clone(),q:cam.quaternion.clone(),asp:1.6};}
+function exportForPhoto(allWalls){return new Promise((res,rej)=>{const hide=[helperRoot,measureRoot,blobRoot,distLines,prevLine].filter(Boolean),was=hide.map(o=>o.visible);hide.forEach(o=>o.visible=false);
+  const wv=walls.list.map(x=>[x.w.visible,x.s.visible]);if(allWalls)walls.list.forEach(x=>{x.w.visible=true;x.s.visible=true;});
+  const back=()=>{hide.forEach((o,i)=>o.visible=was[i]);walls.list.forEach((x,i)=>{x.w.visible=wv[i][0];x.s.visible=wv[i][1];});};
+  try{new THREE.GLTFExporter().parse([roomRoot,itemsRoot],r=>{back();res(r);},{binary:true,onlyVisible:true,maxTextureSize:1024,embedImages:true});}catch(e){back();rej(e);}});}
+function photoLights(){const v=new THREE.Vector3(),out={sun:{p:sun.position.toArray(),t:sun.target.position.toArray(),c:sun.color.getHex(),i:sun.intensity},lamps:[]};
+  itemsRoot.updateMatrixWorld(true);itemsRoot.traverse(o=>{if(o.isPointLight&&o.intensity>0&&o.parent&&o.parent.visible!==false){o.getWorldPosition(v);out.lamps.push({p:v.toArray(),c:o.color.getHex(),i:o.intensity,d:o.distance});}});return out;}
+async function fotoRealistica(){if(fotoRun)return;if(asking){toast('Aspetta che Mō finisca');return;}
+  /* a fresh canvas each time: a canvas whose WebGL context was released cannot give a new one */
+  const old=$('#fotoCvs'),cv=old.cloneNode(false);old.replaceWith(cv);
+  const box=$('#foto'),info=$('#fotoInfo'),prog=$('#fotoProg'),save=$('#fotoSave'),run={stop:false,raf:0,rr:null};fotoRun=run;
+  box.hidden=false;save.disabled=true;prog.style.width='0%';info.textContent='Preparo la stanza…';
+  const end=()=>{run.stop=true;cancelAnimationFrame(run.raf);};
+  $('#fotoClose').onclick=()=>{end();box.hidden=true;try{if(run.rr){run.rr.dispose();run.rr.forceContextLoss();}}catch(e){}fotoRun=null;};
+  const inside=fotoMode==='dentro';$$('[data-fm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fm===fotoMode));
+  try{const glb=await exportForPhoto(inside),lights=photoLights(),night=state.light==='sera';
+    const cam0=inside?insideShot():{fov:camera.fov,p:camera.position.clone(),q:camera.quaternion.clone()},asp=inside?cam0.asp:Math.max(.5,Math.min(2.4,vp.clientWidth/Math.max(1,vp.clientHeight)));
+    info.textContent='Scarico il motore della luce (solo la prima volta)…';
+    const[T,{GLTFLoader},{HDRLoader},{WebGLPathTracer}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js'),import('three/addons/loaders/HDRLoader.js'),import('three-gpu-pathtracer')]);
+    if(run.stop)return;
+    const coarse=matchMedia('(pointer:coarse)').matches,W=coarse?900:1440,H=Math.round(W/asp);cv.width=W;cv.height=H;
+    const rr=new T.WebGLRenderer({canvas:cv,antialias:false,preserveDrawingBuffer:true});run.rr=rr;rr.setPixelRatio(1);rr.setSize(W,H,false);
+    rr.toneMapping=T.ACESFilmicToneMapping;rr.toneMappingExposure=night?1.1:.9;
+    const sc=new T.Scene();sc.background=new T.Color(0x1b1a18);
+    const gl=await new Promise((res,rej)=>new GLTFLoader().parse(glb,'',res,rej));sc.add(gl.scene);
+    gl.scene.traverse(n=>{if(!n.isMesh)return;(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>{if(m&&m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>.05)m.emissiveIntensity=night?8:1.5;});});
+    info.textContent='Carico la luce della stanza…';
+    try{const env=await new HDRLoader().loadAsync(ASSET+'luce/hotel_room_1k.hdr');env.mapping=T.EquirectangularReflectionMapping;sc.environment=env;sc.environmentIntensity=night?.06:.9;}catch(e){console.warn('foto: luce HDRI',e);}
+    const S=lights.sun,dl=new T.DirectionalLight(S.c,S.i*Math.PI*.9);dl.position.fromArray(S.p);dl.target.position.fromArray(S.t);sc.add(dl,dl.target);
+    lights.lamps.forEach(l=>{const pl=new T.PointLight(l.c,l.i*Math.PI*1.6,l.d||0,2);pl.position.fromArray(l.p);sc.add(pl);});
+    const cam=new T.PerspectiveCamera(cam0.fov,W/H,.03,200);cam.position.set(cam0.p.x,cam0.p.y,cam0.p.z);cam.quaternion.set(cam0.q.x,cam0.q.y,cam0.q.z,cam0.q.w);cam.updateMatrixWorld();
+    const pt=new WebGLPathTracer(rr);Object.assign(run,{pt,T,sc,cam});Object.assign(pt,{renderDelay:0,fadeDuration:0,minSamples:0,dynamicLowRes:false,renderScale:1});pt.tiles.set(coarse?3:2,coarse?3:2);pt.bounces=coarse?4:6;
+    info.textContent='Preparo il motore della luce: la prima volta può volerci fino a un minuto e la pagina resta ferma un momento…';await new Promise(r=>setTimeout(r,60));pt.setScene(sc,cam);if(run.stop)return;
+    const target=coarse?64:160,t0=performance.now();let doneOnce=false;
+    const done=()=>{if(doneOnce)return;doneOnce=true;end();prog.style.width='100%';info.textContent=`Foto pronta · ${Math.floor(pt.samples)} passate di luce`;save.disabled=false;};
+    $('#fotoStop').onclick=done;
+    save.onclick=()=>cv.toBlob(b=>{if(b)saveFile(b,slug(state.name||'stanza')+'-foto.png','Foto salvata');},'image/png');
+    const step=()=>{if(run.stop)return;pt.renderSample();const n=pt.samples,k=Math.min(1,n/target);prog.style.width=(k*100).toFixed(1)+'%';
+      info.textContent=`Calcolo la luce… ${Math.round(k*100)}%`;if(n>=3)save.disabled=false;
+      if(n>=target||performance.now()-t0>150000)done();else run.raf=requestAnimationFrame(step);};
+    run.raf=requestAnimationFrame(step);}
+  catch(e){console.warn('foto realistica',e);info.textContent='Su questo dispositivo la foto realistica non riesce: '+String((e&&e.message)||e).slice(0,90);}}
+$('#fotoBtn').onclick=fotoRealistica;
+$$('[data-fm]').forEach(b=>b.onclick=()=>{if(fotoMode===b.dataset.fm)return;fotoMode=b.dataset.fm;const r=fotoRun;if(r){r.stop=true;cancelAnimationFrame(r.raf);try{if(r.rr){r.rr.dispose();r.rr.forceContextLoss();}}catch(e){}fotoRun=null;}fotoRealistica();});
 
 /* =================== laboratorio oggetti & i miei oggetti ===================
    The workbench is its own little scene (kept in localStorage 'officina3d-banco'): while it is open, saves go there and
