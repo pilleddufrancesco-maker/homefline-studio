@@ -121,6 +121,10 @@ dialog.dlg h3{margin:0;font-size:17px}
 .arTop,.arBtns{pointer-events:auto;background:rgba(20,20,19,.78);color:#F4F1EA;border-radius:14px;padding:10px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.arTop span{font-size:13px;color:#d8d2c8}.arBtns{justify-content:center}
 .cutBox{position:absolute;right:12px;top:56px;z-index:3;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px}.cutBox label{display:flex;align-items:center;gap:8px}.cutBox input{width:120px}
 @media (max-width:760px){.cutBox{top:96px}}
+.sc3Grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sc3Slot{position:relative;display:flex;flex-direction:column;gap:2px;border:1px dashed var(--line);border-radius:10px;padding:8px;cursor:pointer;background:var(--bg)}
+.sc3Slot.ok{border-style:solid;border-color:var(--accent)}.sc3Slot i{display:block;aspect-ratio:4/3;border-radius:6px;background:repeating-conic-gradient(#d9d4cb 0 25%,#efebe4 0 50%) 0 0/16px 16px center;background-size:contain;margin-bottom:4px}
+.sc3Slot b{font-size:13px}.sc3Slot small{font-size:11px;color:var(--muted)}.sc3Slot input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .fotoChip{border-color:var(--accent);color:var(--ink)}.fotoChip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .foto{position:fixed;inset:0;z-index:30;background:rgba(10,10,9,.72);display:grid;place-items:center;padding:16px}
 .fotoBox{width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
@@ -401,6 +405,23 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
         <!-- IMPORTA: modelli 3D, libreria personale, rilievo da foto -->
         <div class="pane" data-pane="scan" hidden>
+          <div class="labCard">
+            <h2 style="margin:0">Scanner 3D da foto</h2>
+            <p class="note" style="margin:0">Metti l'oggetto davanti a un muro o un pavimento chiaro e uniforme. Fotografalo intero, centrato, da circa 1,5–2 m e sempre alla stessa distanza: <b>davanti</b> e <b>dal lato destro</b>. Se puoi, anche <b>dietro</b> e <b>dall'alto</b> (con il davanti in basso nella foto): la forma viene più precisa.</p>
+            <div class="sc3Grid">
+              <label class="sc3Slot" data-slot="F"><i></i><b>Davanti</b><small>obbligatoria</small><input type="file" accept="image/*" capture="environment"></label>
+              <label class="sc3Slot" data-slot="S"><i></i><b>Lato destro</b><small>obbligatoria</small><input type="file" accept="image/*" capture="environment"></label>
+              <label class="sc3Slot" data-slot="B"><i></i><b>Dietro</b><small>facoltativa</small><input type="file" accept="image/*" capture="environment"></label>
+              <label class="sc3Slot" data-slot="T"><i></i><b>Dall'alto</b><small>facoltativa</small><input type="file" accept="image/*" capture="environment"></label>
+            </div>
+            <div class="row">
+              <label class="f">Nome <input id="sc3Name" value="Oggetto scansionato"></label>
+              <label class="f">Altezza vera cm <input type="number" id="sc3H" value="80" min="2" max="400"></label>
+            </div>
+            <label class="f">Sensibilità sfondo <input type="range" id="sc3Thr" min="8" max="140" value="46"></label>
+            <div class="actions"><button class="btn primary" id="sc3Go" type="button" disabled>Crea l'oggetto 3D</button><span class="note" id="sc3Info" style="margin:0"></span></div>
+          </div>
+          <div class="sep"></div>
           <div>
             <h2>Modello 3D</h2>
             <p class="note">Importa un mobile o un oggetto già in 3D: un file <b>.glb</b> o <b>.gltf</b> preso da un'app di scansione (Polycam, Scaniverse, RealityScan…) o da un sito di modelli. Poi controlla le misure con un metro.</p>
@@ -1763,6 +1784,72 @@ $('#pLoad').onclick=()=>{try{const s=migrate(JSON.parse($('#pIO').value));if(!s)
 let newArm=0;$('#pNew').onclick=e=>{const b=e.currentTarget;
   if(db){whenDrained(()=>{createProject({name:'Nuovo progetto',light:state.light,measures:[],room:JSON.parse(JSON.stringify(state.room)),items:[]});setView('3d');toast('Nuovo progetto creato nel cloud');});return;}
   lpNew({name:'Nuovo progetto',light:state.light,measures:[],room:JSON.parse(JSON.stringify(state.room)),items:[]});toast('Nuovo progetto: quello di prima resta nella schermata principale');};
+
+/* =================== scanner 3D (visual hull) =================== */
+const sc3={F:null,S:null,B:null,T:null};
+/* object silhouette: same background removal as the photo relief (flood fill from the borders, biggest blob), cropped */
+function silhouette(img,thr){const max=300,k=Math.min(1,max/Math.max(img.width,img.height)),W=Math.max(1,Math.round(img.width*k)),H=Math.max(1,Math.round(img.height*k));
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(img,0,0,W,H);const d=x.getImageData(0,0,W,H).data,N=W*H,mask=new Uint8Array(N);
+  const b=Math.max(2,Math.round(Math.min(W,H)*.03));let r=0,g=0,bl=0,n=0;for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++)if(xx<b||y<b||y>=H-b||xx>=W-b){const i=(y*W+xx)*4;r+=d[i];g+=d[i+1];bl+=d[i+2];n++;}
+  r/=n;g/=n;bl/=n;const t2=thr*thr,near=i=>{const q=i*4,dr=d[q]-r,dg=d[q+1]-g,db=d[q+2]-bl;return dr*dr+dg*dg+db*db<t2;};
+  const bg=new Uint8Array(N),q=new Int32Array(N);let qh=0,qt=0;const push=i=>{if(!bg[i]&&near(i)){bg[i]=1;q[qt++]=i;}};
+  for(let xx=0;xx<W;xx++){push(xx);push((H-1)*W+xx);}for(let y=0;y<H;y++){push(y*W);push(y*W+W-1);}
+  while(qh<qt){const i=q[qh++],px=i%W;if(px>0)push(i-1);if(px<W-1)push(i+1);if(i>=W)push(i-W);if(i<N-W)push(i+W);}
+  for(let i=0;i<N;i++)mask[i]=bg[i]?0:1;const lab=new Int32Array(N);let best=0,bestL=0,L=0;
+  for(let i=0;i<N;i++){if(!mask[i]||lab[i])continue;L++;let h2=0,t3=0,cnt=0;q[t3++]=i;lab[i]=L;
+    while(h2<t3){const j=q[h2++];cnt++;const px=j%W;for(const kk of[px>0?j-1:-1,px<W-1?j+1:-1,j>=W?j-W:-1,j<N-W?j+W:-1])if(kk>=0&&mask[kk]&&!lab[kk]){lab[kk]=L;q[t3++]=kk;}}
+    if(cnt>best){best=cnt;bestL=L;}}
+  let x0=W,y0=H,x1=-1,y1=-1;for(let i=0;i<N;i++){mask[i]=lab[i]===bestL?1:0;if(mask[i]){const px=i%W,py=(i/W)|0;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;}}
+  if(x1<x0||best<N*.01)return null;const w=x1-x0+1,h=y1-y0+1,m=new Uint8Array(w*h),rgb=new Uint8Array(w*h*3);
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const si=(y+y0)*W+xx+x0,o=y*w+xx;m[o]=mask[si];rgb[o*3]=d[si*4];rgb[o*3+1]=d[si*4+1];rgb[o*3+2]=d[si*4+2];}
+  const pv=document.createElement('canvas');pv.width=w;pv.height=h;const pd=pv.getContext('2d').createImageData(w,h);for(let o=0;o<w*h;o++){pd.data[o*4]=rgb[o*3];pd.data[o*4+1]=rgb[o*3+1];pd.data[o*4+2]=rgb[o*3+2];pd.data[o*4+3]=m[o]?255:0;}
+  pv.getContext('2d').putImageData(pd,0,0);return{w,h,m,rgb,preview:pv.toDataURL('image/png')};}
+function sc3Refresh(){const thr=+$('#sc3Thr').value;Object.keys(sc3).forEach(k=>{const v=sc3[k],el=document.querySelector(`.sc3Slot[data-slot="${k}"]`);if(!v){el.classList.remove('ok');el.querySelector('i').style.backgroundImage='';return;}
+  v.sil=silhouette(v.img,thr);el.classList.toggle('ok',!!v.sil);el.querySelector('i').style.backgroundImage=v.sil?`url(${v.sil.preview}),repeating-conic-gradient(#d9d4cb 0 25%,#efebe4 0 50%)`:'';
+  el.querySelector('small').textContent=v.sil?'pronta':'non trovo l\'oggetto: cambia sensibilità';});
+  $('#sc3Go').disabled=!(sc3.F&&sc3.F.sil&&sc3.S&&sc3.S.sil);}
+$$('.sc3Slot input').forEach(inp=>inp.onchange=e=>{const f=e.target.files&&e.target.files[0],k=e.target.closest('.sc3Slot').dataset.slot;e.target.value='';if(!f)return;
+  const url=URL.createObjectURL(f),img=new Image();img.onload=()=>{sc3[k]={img};URL.revokeObjectURL(url);sc3Refresh();};img.onerror=()=>toast('Non riesco ad aprire questa foto');img.src=url;});
+let sc3t;$('#sc3Thr').oninput=()=>{clearTimeout(sc3t);sc3t=setTimeout(sc3Refresh,80);};
+/* silhouettes -> voxels -> smooth field -> surface nets -> mesh with photo colours */
+function hullMesh(sil,H){const F=sil.F,S=sil.S,B=sil.B,T=sil.T,W=H*F.w/F.h,D=H*S.w/S.h,R=64,mx=Math.max(W,H,D),nx=Math.max(6,Math.round(R*W/mx)),ny=Math.max(6,Math.round(R*H/mx)),nz=Math.max(6,Math.round(R*D/mx));
+  const X=nx+2,Y=ny+2,Z=nz+2,f=new Float32Array(X*Y*Z),id=(x,y,z)=>x+X*(y+Y*z),at=(s,u,v)=>{const i=Math.min(s.w-1,Math.max(0,Math.floor(u*s.w))),j=Math.min(s.h-1,Math.max(0,Math.floor(v*s.h)));return s.m[j*s.w+i];};
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const u=(x+.5)/nx,v=1-(y+.5)/ny,w=(z+.5)/nz;/* w: 0 back .. 1 front */
+    let o=at(F,u,v)&&at(S,1-w,v);if(o&&B)o=at(B,1-u,v);if(o&&T)o=at(T,u,w);f[id(x+1,y+1,z+1)]=o?1:0;}
+  /* soften the voxel steps */
+  const tmp=new Float32Array(f.length);for(let pass=0;pass<2;pass++)for(let ax=0;ax<3;ax++){const st=ax===0?1:ax===1?X:X*Y;tmp.set(f);for(let i=st;i<f.length-st;i++)f[i]=(tmp[i-st]+tmp[i]*2+tmp[i+st])/4;}
+  for(let y=0;y<Y;y++)for(let x=0;x<X;x++)f[id(x,0,0)]=f[id(x,0,0)];
+  const iso=.5,vid=new Int32Array(X*Y*Z).fill(-1),pos=[],cs=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+  const toW=(gx,gy,gz)=>[(gx-.5)/nx*W-W/2,(gy-.5)/ny*H,(gz-.5)/nz*D-D/2];
+  for(let z=0;z<Z-1;z++)for(let y=0;y<Y-1;y++)for(let x=0;x<X-1;x++){const val=cs.map(c=>f[id(x+c[0],y+c[1],z+c[2])]);let ins=0;val.forEach((v,i)=>{if(v>iso)ins|=1<<i;});if(ins===0||ins===255)continue;
+    let sx=0,sy=0,sz=0,n=0;E.forEach(([a,b])=>{if((val[a]>iso)!==(val[b]>iso)){const t=(iso-val[a])/(val[b]-val[a]);sx+=cs[a][0]+(cs[b][0]-cs[a][0])*t;sy+=cs[a][1]+(cs[b][1]-cs[a][1])*t;sz+=cs[a][2]+(cs[b][2]-cs[a][2])*t;n++;}});
+    vid[id(x,y,z)]=pos.length/3;pos.push(...toW(x+sx/n,y+sy/n,z+sz/n));}
+  const idx=[];for(let z=1;z<Z-1;z++)for(let y=1;y<Y-1;y++)for(let x=1;x<X-1;x++){const a=f[id(x,y,z)]>iso;
+    [[1,0,0],[0,1,0],[0,0,1]].forEach((e,ax)=>{const b=f[id(x+e[0],y+e[1],z+e[2])]>iso;if(a===b)return;const u=ax===0?[0,1,0]:ax===1?[0,0,1]:[1,0,0],w=ax===0?[0,0,1]:ax===1?[1,0,0]:[0,1,0];
+      const c=(du,dw)=>vid[id(x-du*u[0]-dw*w[0],y-du*u[1]-dw*w[1],z-du*u[2]-dw*w[2])],q=[c(1,1),c(0,1),c(0,0),c(1,0)];if(q.some(v=>v<0))return;
+      if(a)idx.push(q[0],q[1],q[2],q[0],q[2],q[3]);else idx.push(q[0],q[2],q[1],q[0],q[3],q[2]);});}
+  if(!idx.length)throw new Error('La forma è vuota: controlla le foto e l\'altezza');
+  /* two rounds of smoothing keep the shape but remove the grid look */
+  const P=new Float32Array(pos),nb=Array.from({length:P.length/3},()=>new Set());for(let i=0;i<idx.length;i+=3)for(let k=0;k<3;k++){nb[idx[i+k]].add(idx[i+(k+1)%3]);nb[idx[i+k]].add(idx[i+(k+2)%3]);}
+  for(let it=0;it<2;it++){const Q=P.slice();nb.forEach((s,i)=>{if(!s.size)return;let ax=0,ay=0,az=0;s.forEach(j=>{ax+=Q[j*3];ay+=Q[j*3+1];az+=Q[j*3+2];});const k=s.size;P[i*3]=Q[i*3]*.5+ax/k*.5;P[i*3+1]=Math.max(0,Q[i*3+1]*.5+ay/k*.5);P[i*3+2]=Q[i*3+2]*.5+az/k*.5;});}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setIndex(idx);g.computeVertexNormals();
+  /* colour from the photos, weighted by which way the surface faces */
+  const nrm=g.attributes.normal,col=new Float32Array(P.length),avg=s=>{let r=0,gg=0,b=0,n=0;for(let o=0;o<s.w*s.h;o++)if(s.m[o]){r+=s.rgb[o*3];gg+=s.rgb[o*3+1];b+=s.rgb[o*3+2];n++;}return[r/n,gg/n,b/n];},AV=avg(F);
+  const pick=(s,u,v)=>{const i=Math.min(s.w-1,Math.max(0,Math.floor(u*s.w))),j=Math.min(s.h-1,Math.max(0,Math.floor(v*s.h))),o=j*s.w+i;return s.m[o]?[s.rgb[o*3],s.rgb[o*3+1],s.rgb[o*3+2]]:null;};
+  for(let i=0;i<P.length/3;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],nX=nrm.getX(i),nY=nrm.getY(i),nZ=nrm.getZ(i),u=(x+W/2)/W,v=1-y/H,w=(z+D/2)/D;
+    const src=[[Math.max(0,nZ)**2,pick(F,u,v)],[Math.max(0,-nZ)**2,B?pick(B,1-u,v):pick(F,u,v)],[nX*nX,pick(S,1-w,v)],[T?Math.max(0,nY)**2:0,T?pick(T,u,w):null]];
+    let r=0,gg=0,b=0,k=0;src.forEach(([wt,c])=>{if(wt>0&&c){r+=c[0]*wt;gg+=c[1]*wt;b+=c[2]*wt;k+=wt;}});const c=k?[r/k,gg/k,b/k]:AV,cc=new THREE.Color(c[0]/255,c[1]/255,c[2]/255).convertSRGBToLinear();
+    col[i*3]=cc.r;col[i*3+1]=cc.g;col[i*3+2]=cc.b;}
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  return{mesh:new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75})),W,H,D,tris:idx.length/3};}
+$('#sc3Go').onclick=async()=>{const H=Math.max(.02,(+$('#sc3H').value||80)/100),info=$('#sc3Info'),btn=$('#sc3Go');btn.disabled=true;info.textContent='Creo la forma 3D…';await new Promise(r=>setTimeout(r,30));
+  try{const sil={F:sc3.F.sil,S:sc3.S.sil,B:sc3.B&&sc3.B.sil,T:sc3.T&&sc3.T.sil},r=hullMesh(sil,H);info.textContent='Salvo l\'oggetto…';
+    const text=await new Promise((res,rej)=>{try{new THREE.GLTFExporter().parse(r.mesh,j=>res(JSON.stringify(j)),{binary:false});}catch(e){rej(e);}});
+    const m=prepModel(await parseGltf(text)),where=await storeModelText(text),name=($('#sc3Name').value.trim()||'Oggetto scansionato').slice(0,60);modelCache.set(modelKey(where),Promise.resolve(m));
+    const e=Object.assign({kind:'modello',name,bw:m.size[0],bh:m.size[1],bd:m.size[2],tris:m.tris},where);addLib(e);const p=placeModel(e);if(p){p.scaleOk=true;commit();}
+    info.textContent=`${name}: ${cm(r.W)} × ${cm(r.D)} × ${cm(r.H)} cm, ${r.tris.toLocaleString('it-IT')} triangoli. È anche tra i tuoi oggetti importati.`;r.mesh.geometry.dispose();}
+  catch(err){console.warn('scanner 3D',err);info.textContent=(err&&err.message)||'Non riesco a creare l\'oggetto: riprova con altre foto';}
+  btn.disabled=false;};
 
 /* =================== scan =================== */
 let scanImg=null,scanRes=null;
