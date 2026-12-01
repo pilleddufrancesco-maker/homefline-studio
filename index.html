@@ -297,6 +297,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .freeGuide .hBtn.sm{padding:6px 10px;font-size:12px}
 .freeGuide.min p,.freeGuide.min .row:first-of-type{display:none}
 @media (max-width:600px){.freeGuide{left:8px;right:8px;max-width:none;top:auto;bottom:8px}.freeGuide p{display:none}}
+.varG{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.varG>span{flex-basis:100%;font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.6;margin-top:2px}
 </style>
 
 <div class="app">
@@ -536,7 +537,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
               <div class="row">
                 <label class="f">Colore <input type="color" id="pColor"></label>
                 <label class="f">Materiale
-                  <select id="pMat"><option value="liscio">Liscio (colore)</option><optgroup label="Legno"><option value="legno">Rovere</option><option value="noce">Noce</option><option value="rovere_grigio">Rovere grigio</option></optgroup><optgroup label="Tessuto e pelle"><option value="tessuto">Lino</option><option value="velluto">Velluto</option><option value="boucle">Bouclé</option><option value="pelle">Pelle marrone</option><option value="pelle_bianca">Pelle chiara</option></optgroup><optgroup label="Pietra"><option value="marmo">Marmo</option><option value="cemento">Cemento</option><option value="piastrelle">Piastrelle</option><option value="mattoni">Mattoni</option></optgroup></select>
+                  <select id="pMat"><option value="liscio">Liscio (colore)</option><optgroup label="Legno"><option value="legno">Rovere</option><option value="noce">Noce</option><option value="rovere_grigio">Rovere grigio</option><option value="legno_tinto">Legno tinto (col colore)</option><option value="legno_chiaro">Frassino chiaro (col colore)</option><option value="cannettato">Cannettato</option></optgroup><optgroup label="Tessuto e pelle"><option value="tessuto">Lino</option><option value="velluto">Velluto</option><option value="boucle">Bouclé</option><option value="pelle">Pelle marrone</option><option value="pelle_bianca">Pelle chiara</option></optgroup><optgroup label="Pietra"><option value="marmo">Marmo</option><option value="cemento">Cemento</option><option value="piastrelle">Piastrelle</option><option value="mattoni">Mattoni</option><option value="marmo_scuro">Marmo scuro</option><option value="terrazzo">Terrazzo</option><option value="mosaico">Mosaico</option></optgroup><optgroup label="Motivi (nel colore scelto)"><option value="quadretti">Quadretti</option><option value="scacchi">Scacchi</option><option value="righe">Righe</option><option value="righe_sottili">Righe sottili</option><option value="pois">Pois</option><option value="spina_pesce">Spina di pesce</option><option value="rombi">Rombi</option><option value="scozzese">Scozzese</option><option value="vimini">Vimini</option></optgroup></select>
                 </label>
                 <label class="f">Finitura
                   <select id="pFinish"><option value="opaco">Opaco</option><option value="satinato">Satinato</option><option value="lucido">Lucido</option><option value="metallo">Metallo</option></select>
@@ -815,7 +816,30 @@ let envI=.55;/* environment light strength (lower in the evening) */
 const M=(c,o)=>{const m=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.8,metalness:0,envMapIntensity:envI},o||{}));m.color.convertSRGBToLinear();m.emissive.convertSRGBToLinear();if(m.map)m.map.encoding=THREE.sRGBEncoding;return m;};
 const FIN={opaco:[.85,0],satinato:[.5,0],lucido:[.18,.05],metallo:[.3,.85]};
 function rnd(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647;}
-const PAT={legno:{scale:.8},tessuto:{scale:.3},marmo:{scale:1.2},mattoni:{scale:.9},piastrelle:{scale:.6}};
+const PAT={legno:{scale:.8},tessuto:{scale:.3},marmo:{scale:1.2},mattoni:{scale:.9},piastrelle:{scale:.6},marmo_scuro:{scale:.6},cannettato:{scale:.12}};
+/* motifs: ink(x,y) in 0..1 on a 256 px tile (seamless), painted in the piece's colour over a light ground; scale = metres per tile */
+const MOTIF={
+  quadretti:{scale:.24,ink:(x,y)=>((x%32<16)?.5:0)+((y%32<16)?.5:0)},
+  scacchi:{scale:.2,ink:(x,y)=>((x<128)!==(y<128))?1:0},
+  righe:{scale:.2,ink:x=>x%64<32?1:0},
+  righe_sottili:{scale:.16,ink:x=>x%32<5?1:0},
+  pois:{scale:.16,ink:(x,y)=>{const r=Math.floor(y/64),ox=r%2?32:0,cx=((x+ox)%64)-32,cy=(y%64)-32;return cx*cx+cy*cy<121?1:0;}},
+  spina_pesce:{scale:.5,ink:(x,y)=>{const d=Math.abs((x%128)-64),k=(y+d)%32;return k<2?.95:(Math.floor((y+d)/32)%2?.75:.4);}},
+  mosaico:{scale:.3,ink:(x,y,r)=>x%16<1||y%16<1?.15:.55+.45*r(Math.floor(x/16)*31+Math.floor(y/16)*7)},
+  rombi:{scale:.3,ink:(x,y)=>{const d=Math.abs(x%64-32)+Math.abs(y%64-32);return((x+y)%32===0||((x-y)%32+32)%32===0)?.9:d<32?.55:0;}},
+  scozzese:{scale:.3,ink:(x,y)=>{const b=t=>{t%=64;return t<20?.45:t<24?0:t<30?.25:(t>=42&&t<45)?.8:0;};return Math.min(1,b(x)+b(y));}},
+  terrazzo:{scale:.8,ink:null},
+  vimini:{scale:.22,ink:(x,y)=>{const cx=Math.floor(x/32),cy=Math.floor(y/32),hz=(cx+cy)%2===0,t=hz?y%8:x%8;return .25+.75*Math.sin(t/8*Math.PI)+((hz?x%32:y%32)<2?.5:0);}}};
+const motifCache={},hashR=n=>{n=Math.imul(n,2654435761)>>>0;n^=n>>>15;n=Math.imul(n,2246822519)>>>0;return((n^(n>>>13))>>>0)/4294967295;};
+function motifTex(kind,color){const key=kind+color;if(motifCache[key])return motifCache[key];const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  const ink=new THREE.Color(color),bg=new THREE.Color('#f6f2ea'),f=MOTIF[kind].ink;
+  if(f){const im=x.createImageData(256,256),d=im.data;for(let yy=0;yy<256;yy++)for(let xx=0;xx<256;xx++){const a=Math.max(0,Math.min(1,f(xx,yy,hashR))),i=(yy*256+xx)*4;
+      d[i]=255*(bg.r+(ink.r-bg.r)*a);d[i+1]=255*(bg.g+(ink.g-bg.g)*a);d[i+2]=255*(bg.b+(ink.b-bg.b)*a);d[i+3]=255;}x.putImageData(im,0,0);}
+  else{/* terrazzo: chips of the colour and of greys, drawn wrapped so the tile is seamless */x.fillStyle='#'+bg.getHexString();x.fillRect(0,0,256,256);const r=rnd(77);
+    for(let i=0;i<260;i++){const px=r()*256,py=r()*256,rad=1.5+r()*7*(r()<.2?2:1),t=r(),n=5+Math.floor(r()*3),sh=[];for(let k=0;k<n;k++)sh.push(rad*(.7+r()*.5));
+      x.fillStyle=t<.45?'#'+ink.getHexString():t<.75?`hsl(30,8%,${45+r()*35}%)`:`hsl(20,25%,${55+r()*25}%)`;
+      for(const ox of[-256,0,256])for(const oy of[-256,0,256]){x.beginPath();for(let k=0;k<n;k++){const an=k/n*6.283;x.lineTo(px+ox+Math.cos(an)*sh[k],py+oy+Math.sin(an)*sh[k]);}x.fill();}}}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.encoding=THREE.sRGBEncoding;const sc=MOTIF[kind].scale;t.repeat.set(1/sc,1/sc);motifCache[key]=t;return t;}
 const patCache={};
 function patTex(kind){if(patCache[kind])return patCache[kind];const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),r=rnd(kind.length*31+7);
   x.fillStyle='#fff';x.fillRect(0,0,256,256);
@@ -825,6 +849,10 @@ function patTex(kind){if(patCache[kind])return patCache[kind];const c=document.c
   else if(kind==='tessuto'){for(let y=0;y<256;y+=2)for(let xx=0;xx<256;xx+=2){x.fillStyle=`rgba(0,0,0,${((xx+y)/2)%2?.03:.075})`;x.fillRect(xx,y,2,2);}for(let i=0;i<6000;i++){x.fillStyle=`rgba(${r()<.5?0:255},${r()<.5?0:255},${r()<.5?0:255},${r()*.05})`;x.fillRect(r()*256,r()*256,1,1);}}
   else if(kind==='marmo'){for(let i=0;i<14;i++){x.strokeStyle=`rgba(70,75,85,${.08+r()*.18})`;x.lineWidth=.5+r()*2.5;x.beginPath();let px=r()*256,py=0;x.moveTo(px,py);while(py<256){px+=(r()-.5)*28;py+=10+r()*14;x.lineTo(px,py);}x.stroke();}}
   else if(kind==='mattoni'){x.fillStyle='#c9c4bd';x.fillRect(0,0,256,256);const bh=32;for(let row=0;row<8;row++){const off=row%2?32:0;for(let k=-1;k<4;k++){const t=r();x.fillStyle=`hsl(0,0%,${88+t*12}%)`;x.fillRect(k*64+off+3,row*bh+3,58,bh-6);}}}
+  else if(kind==='marmo_scuro'){x.fillStyle='#262626';x.fillRect(0,0,256,256);for(let i=0;i<70;i++){x.fillStyle=`rgba(255,255,255,${r()*.03})`;x.fillRect(r()*256,r()*256,20+r()*60,8+r()*30);}
+    for(let i=0;i<22;i++){x.strokeStyle=`rgba(245,240,232,${.35+r()*.5})`;x.lineWidth=.6+r()*2.2;x.beginPath();let px=r()*256,py=0;x.moveTo(px,py);while(py<256){px+=(r()-.5)*30;py+=8+r()*14;x.lineTo(px,py);}x.stroke();}}
+  else if(kind==='cannettato'){for(let xx=0;xx<256;xx++){const v=Math.round(255*(.72+.28*Math.sin((xx%32)/32*Math.PI)));x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(xx,0,1,256);}
+    for(let i=0;i<90;i++){x.strokeStyle=`rgba(85,55,28,${.03+r()*.06})`;x.lineWidth=.5+r();const xx=r()*256;x.beginPath();x.moveTo(xx,0);x.lineTo(xx+(r()-.5)*6,256);x.stroke();}}
   else if(kind==='piastrelle'){x.fillStyle='#c4c4c4';x.fillRect(0,0,256,256);for(let i=0;i<4;i++)for(let j=0;j<4;j++){x.fillStyle=`hsl(0,0%,${94+r()*6}%)`;x.fillRect(i*64+2,j*64+2,60,60);}}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.encoding=THREE.sRGBEncoding;patCache[kind]=t;return t;}
 /* real materials (Poly Haven, CC0, assets/materiali/<id>/diff|nor|rough.jpg): [folder, size of one tile in metres, mode, colour, its average]
@@ -833,6 +861,7 @@ function patTex(kind){if(patCache[kind])return patCache[kind];const c=document.c
    Each set is loaded once and shared by every object; geometry UVs are in metres, so one tile = its real size. */
 const REALMAT={legno:['oak_veneer_01',1.83,0],noce:['american_walnut_veneer',1,3,'#6e4a33',.16],rovere_grigio:['grey_oak_veneer_01',1,0],
   tessuto:['rough_linen',.27,2],velluto:['velour_velvet',.28,2],pelle:['brown_leather',.4,0],pelle_bianca:['leather_white',.3,2],boucle:['curly_teddy_natural',.33,1],
+  legno_tinto:['oak_veneer_01',1.83,1],legno_chiaro:['grey_oak_veneer_01',1,1],
   marmo:['marble_01',1.5,0],cemento:['concrete_floor_worn_001',3,0],piastrelle:['floor_tiles_06',3,0],
   intonaco:['white_plaster_02',1,2],parquet:['laminate_floor_02',1.7,0],spina:['herringbone_parquet',3.4,0]};
 const texSets={};
@@ -856,6 +885,7 @@ function boxUV(geo,w,h,d){const uv=geo.attributes.uv;if(!uv)return geo;const F=[
 const uvScale=(geo,su,sv)=>{const uv=geo.attributes.uv;if(uv){for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*su,uv.getY(i)*sv);uv.needsUpdate=true;}return geo;};
 function Mm(p){const f=FIN[p.finish]||FIN.opaco,o={roughness:f[0],metalness:f[1]};
   if(REALMAT[p.mat])return useSet(M(p.color,o),p.mat);
+  if(p.mat&&MOTIF[p.mat]){o.map=motifTex(p.mat,p.color||'#555555');return M('#ffffff',o);}
   if(p.mat&&PAT[p.mat]){const t=patTex(p.mat).clone();t.needsUpdate=true;const s=PAT[p.mat].scale;t.repeat.set(1/s,1/s);o.map=t;}
   return M(p.color,o);}
 let holeMat;function getHoleMat(){if(holeMat)return holeMat;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,64,64);
@@ -1312,18 +1342,26 @@ function syncBlobs(){blobRoot.children.slice().forEach(b=>{const g=b.userData.g;
 const roomRoot=new THREE.Group(),itemsRoot=new THREE.Group(),measureRoot=new THREE.Group(),helperRoot=new THREE.Group();scene.add(roomRoot,itemsRoot,measureRoot,helperRoot);
 const tc=new THREE.TransformControls(camera,renderer.domElement);tc.setSize(.85);scene.add(tc);
 const pivot=new THREE.Object3D();scene.add(pivot);
-const lineMat=new THREE.LineBasicMaterial({color:0x3352d1,depthTest:false,transparent:true,toneMapped:false});
+const DRAW_COL='#1e90ff';/* drawing lines: a bright blue that reads on wood, white walls and the dark theme */
+const lineMat=new THREE.LineBasicMaterial({color:0x1e90ff,depthTest:false,transparent:true,toneMapped:false});
 const distGeo=new THREE.BufferGeometry();distGeo.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(24),3));
 const distLines=new THREE.LineSegments(distGeo,lineMat);distLines.renderOrder=10;distLines.frustumCulled=false;scene.add(distLines);
 const prevGeo=new THREE.BufferGeometry();prevGeo.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(6),3));
 const prevLine=new THREE.Line(prevGeo,lineMat);prevLine.renderOrder=10;prevLine.frustumCulled=false;prevLine.visible=false;scene.add(prevLine);
 const dotGeo=new THREE.SphereGeometry(.018,12,8);
+const fatLine=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:0x1e90ff,depthTest:false,transparent:true,opacity:.95,side:THREE.DoubleSide,toneMapped:false}));fatLine.renderOrder=11;fatLine.frustumCulled=false;fatLine.visible=false;scene.add(fatLine);
+/* thick version of the wall / room / shape preview lines (WebGL lines are 1 px): quads with a width that follows the zoom, round dots at the corners */
+function syncFat(){const segs=[];const take=L=>{if(!L||!L.visible)return;const P=L.geometry.attributes.position;if(!P)return;for(let i=0;i+1<P.count;i++)segs.push([P.getX(i),P.getY(i),P.getZ(i),P.getX(i+1),P.getY(i+1),P.getZ(i+1)]);};
+  take(prevLine);try{take(roomLine);}catch(e){}if(!segs.length){fatLine.visible=false;return;}
+  const hw=Math.max(.012,camera.position.distanceTo(orbit.target)*.0038),pos=[],dot=(x,y,z)=>{const n=10;for(let k=0;k<n;k++){const a=k/n*6.283,b=(k+1)/n*6.283,r=hw*1.6;pos.push(x,y,z,x+Math.cos(a)*r,y,z+Math.sin(a)*r,x+Math.cos(b)*r,y,z+Math.sin(b)*r);}};
+  segs.forEach(([ax,ay,az,bx,by,bz])=>{const L=Math.hypot(bx-ax,bz-az)||1,nx=-(bz-az)/L*hw,nz=(bx-ax)/L*hw;pos.push(ax+nx,ay,az+nz,bx+nx,by,bz+nz,bx-nx,by,bz-nz,ax+nx,ay,az+nz,bx-nx,by,bz-nz,ax-nx,ay,az-nz);dot(ax,ay,az);});
+  const l=segs[segs.length-1];dot(l[3],l[4],l[5]);fatLine.geometry.dispose();fatLine.geometry=new THREE.BufferGeometry();fatLine.geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));fatLine.visible=true;}
 /* backdrop: a soft vertical gradient of the theme's scene colour, like a photo studio */
 function readColors(){const cs=getComputedStyle(document.documentElement);const acc=cs.getPropertyValue('--accent').trim()||'#3352d1',base=cs.getPropertyValue('--scene').trim()||'#dfe3dc';
   const c=document.createElement('canvas');c.width=4;c.height=256;const x=c.getContext('2d'),gr=x.createLinearGradient(0,0,0,256),b=new THREE.Color(base),h={};b.getHSL(h);
   const tone=l=>'#'+new THREE.Color().setHSL(h.h,h.s,Math.max(0,Math.min(1,h.l+l))).getHexString();gr.addColorStop(0,tone(h.l>.5?.06:.05));gr.addColorStop(.6,base);gr.addColorStop(1,tone(h.l>.5?-.05:-.03));
   x.fillStyle=gr;x.fillRect(0,0,4,256);if(scene.background&&scene.background.isTexture)scene.background.dispose();const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;scene.background=t;if(typeof wake==='function')wake();
-  lineMat.color.set(acc);helperRoot.children.forEach(h=>h.material.color.set(acc));}
+  lineMat.color.set(DRAW_COL);helperRoot.children.forEach(h=>h.material.color.set(acc));}
 readColors();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readColors);}catch(e){}
 new MutationObserver(readColors).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
@@ -2095,7 +2133,7 @@ const lblLayer=$('#labels'),lblPool=new Map(),lblUsed=new Set(),_v=new THREE.Vec
 function lbl(key,text,pos,cls){let el=lblPool.get(key);if(!el){el=document.createElement('div');lblLayer.appendChild(el);lblPool.set(key,el);}
   const c='lbl '+(cls||'');if(el.className!==c)el.className=c;if(el.textContent!==text)el.textContent=text;_v.copy(pos).project(camera);
   if(_v.z>1||_v.z<-1||Math.abs(_v.x)>1.1||Math.abs(_v.y)>1.1){el.hidden=true;}else{el.hidden=false;el.style.left=((_v.x+1)/2*vp.clientWidth).toFixed(1)+'px';el.style.top=((1-_v.y)/2*vp.clientHeight).toFixed(1)+'px';}lblUsed.add(key);}
-function drawOverlay(){const R=state.room;distLines.visible=false;
+function drawOverlay(){syncFat();const R=state.room;distLines.visible=false;
   if(sel.length===1&&objs.get(sel[0])){const g=objs.get(sel[0]),p=item(sel[0]),b=new THREE.Box3().setFromObject(g);if(!b.isEmpty()){
     lbl('dims',`${cm(p.w)} × ${cm(p.d)} × ${cm(p.h)} cm`,new THREE.Vector3((b.min.x+b.max.x)/2,b.max.y+.12,(b.min.z+b.max.z)/2),'acc');
     if(R.dist&&!walk){const cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2,y=.02,P=distGeo.attributes.position,inside=inPoly(cx,cz,roomPoly());
@@ -2123,7 +2161,7 @@ TIPI DISPONIBILI: ${CAT_TXT}.
 Ogni oggetto ha 'stabilita' (perché sta o non sta in piedi): costruisci mobili che stanno in piedi (gambe sotto i piani, peso dentro gli appoggi, mensole vicino al muro). Per costruire usa 'pannello' (piani, ripiani) e 'gamba'. Porte (porta, portafinestra, arco) e finestre vanno messe DENTRO una parete (stessa linea della parete e parallele): così aprono davvero il muro. La scena riguarda solo il piano aperto (campo piano). 'forma' è una forma libera (contorno in shape relativo al centro, bw/bd sue misure): non crearla, ma puoi cambiarne misure. Per una casa a più piani c'è 'scala_casa'; per il tetto 'tetto_casa' appoggiato a y = altezza stanza. Per dividere una casa usa 'parete' (tramezzo) e 'zona' (pavimento diverso per ogni stanza, con name = nome della stanza).
 I tipi che iniziano con r_ sono mobili veri della Collezione (modelli 3D realistici): preferiscili quando esistono, e cambia le misure solo in proporzione.
 INVENTARE: combina forme base (cubo, cilindro, sfera, cono, piramide, cuneo, tetto, tubo, anello). Per scavare: crea i pezzi foro (hole:true o i tipi foro…) sovrapposti al solido, poi chiama group_items con gli id di solido e fori. Misure piccole sono in metri (2 cm = 0.02).
-COLORI esadecimali (#rrggbb). mat: liscio, legno (rovere), noce, rovere_grigio, tessuto (lino), velluto, boucle, pelle, pelle_bianca, marmo, cemento, piastrelle, mattoni. Rovere, noce, rovere grigio, marmo, cemento, piastrelle e pelle marrone hanno il loro colore vero; lino, velluto, bouclé e pelle chiara prendono il colore scelto. finish: opaco, satinato, lucido, metallo.
+COLORI esadecimali (#rrggbb). mat: liscio, legno (rovere), noce, rovere_grigio, legno_tinto (rovere tinto col colore: ciliegio, teak, wengè, ebano), legno_chiaro (frassino col colore), cannettato, tessuto (lino), velluto, boucle, pelle, pelle_bianca, vimini, marmo, marmo_scuro (venato, col colore: nero con #ffffff, verde, rosso), cemento, terrazzo, mosaico, piastrelle, mattoni; motivi nel colore scelto su fondo chiaro: quadretti, scacchi, righe, righe_sottili, pois, spina_pesce, rombi, scozzese. Rovere, noce, rovere grigio, marmo, cemento, piastrelle e pelle marrone hanno il loro colore vero; lino, velluto, bouclé e pelle chiara prendono il colore scelto. finish: opaco, satinato, lucido, metallo.
 OGGETTI SPECIALI: type "modello" (importato da file 3D) e "scan" (rilievo da una foto) si possono spostare, ruotare e ridimensionare con update_items ma non creare. Le misure di un rilievo sono approssimate.
 CONTROLLI: le tue modifiche vengono mostrate all'utente come anteprima, che lui applica o scarta. Gli strumenti rifiutano misure fuori scala (campo "rifiutati") e segnalano problemi (campo "avvisi": fuori dalla stanza, sovrapposizioni, più alto del soffitto). Se un avviso indica un errore tuo, correggilo con update_items prima di rispondere; se la sovrapposizione è voluta (es. oggetto appoggiato o foro), ignoralo. Se per un pezzo da stampare manca una misura indispensabile, chiedila invece di inventarla.
 Fai tutte le modifiche in poche chiamate (passa liste di oggetti). Alla fine scrivi cosa hai fatto, con le misure principali in cm.`;
@@ -2134,7 +2172,7 @@ const numOr=(v,f)=>{const n=Number(v);return isFinite(n)?n:f;};
 function applyFields(p,f){if(f.name!=null)p.name=String(f.name).slice(0,60);['w','d','h'].forEach(k=>{if(f[k]!=null)p[k]=Math.max(.005,Math.min(30,numOr(f[k],p[k])));});
   if(f.x!=null)p.pos[0]=numOr(f.x,p.pos[0]);if(f.y!=null)p.pos[1]=Math.max(0,numOr(f.y,p.pos[1]));if(f.z!=null)p.pos[2]=numOr(f.z,p.pos[2]);
   if(f.rot_deg!=null)p.rot[1]=numOr(f.rot_deg,0)*Math.PI/180;if(f.color&&/^#[0-9a-f]{6}$/i.test(String(f.color)))p.color=String(f.color);
-  if(f.mat&&(f.mat==='liscio'||PAT[f.mat]||REALMAT[f.mat]))p.mat=f.mat;if(f.finish&&FIN[f.finish])p.finish=f.finish;if(f.hole!=null)p.hole=!!f.hole;}
+  if(f.mat&&(f.mat==='liscio'||PAT[f.mat]||MOTIF[f.mat]||REALMAT[f.mat]))p.mat=f.mat;if(f.finish&&FIN[f.finish])p.finish=f.finish;if(f.hole!=null)p.hole=!!f.hole;}
 /* hard limits: a value outside them is refused, not clamped, so the model notices and fixes it */
 function fieldErr(f){for(const k of['w','d','h'])if(f[k]!=null){const v=Number(f[k]);if(!isFinite(v)||v<.002||v>20)return`${k}=${f[k]} fuori scala: servono metri tra 0.002 (2 mm) e 20`;}
   const B=polyBox(roomPoly());
@@ -2796,15 +2834,25 @@ const STYLES={Nordico:{wall:'#ece8e1',floor:'parquet',wood:['legno','#c9a77c'],f
   Industriale:{wall:'#b9b4ac',floor:'cemento',wood:['noce','#5a4232'],fab:['pelle',['#7a4a2a','#5b3a22']],light:'giorno'},
   Classico:{wall:'#efe6d6',floor:'spina',wood:['noce','#5a4232'],fab:['velluto',['#2f4f45','#6b2d2d','#b8902e']],light:'giorno'},
   'Sera elegante':{wall:'#5a534c',floor:'marmo',wood:['rovere_grigio','#bdb6ad'],fab:['boucle',['#8b8178','#6b625a','#d8d0c3']],light:'sera'}};
-const WOODS=['legno','noce','rovere_grigio'],FABS=['tessuto','velluto','boucle','pelle','pelle_bianca'];
+const WOODS=['legno','noce','rovere_grigio','legno_tinto','legno_chiaro','cannettato'],FABS=['tessuto','velluto','boucle','pelle','pelle_bianca'];
 function applyStyle(n){const S=STYLES[n];if(!S)return;const R=state.room;R.wall=S.wall;R.floor=S.floor;state.light=S.light;let k=0;
   state.items.filter(onLv).forEach(p=>{if(CATALOG[p.type]&&CATALOG[p.type].real)return;if(p.type==='parete'){p.color=S.wall;return;}
     if(WOODS.includes(p.mat)){p.mat=S.wood[0];p.color=S.wood[1];}else if(FABS.includes(p.mat)){p.mat=S.fab[0];p.color=S.fab[1][k++%S.fab[1].length];}});
   rebuildAll();syncRoomUI();commit();toast('Stile '+n+' applicato: Annulla per tornare indietro');}
 $('#styleBox').innerHTML=Object.keys(STYLES).map(n=>`<button class="btn sm" type="button" data-style="${n}">${n}</button>`).join('');$$('[data-style]').forEach(b=>b.onclick=()=>applyStyle(b.dataset.style));
-const VARIANTS=[['Rovere','legno','#c9a77c'],['Noce','noce','#5a4232'],['Rovere grigio','rovere_grigio','#bdb6ad'],['Laccato bianco','liscio','#f2efe9','satinato'],['Laccato nero','liscio','#1f1e1d','satinato'],
-  ['Lino chiaro','tessuto','#e6dfd3'],['Bouclé','boucle','#ddd5c8'],['Velluto verde','velluto','#2f4f45'],['Velluto blu','velluto','#28364f'],['Pelle cognac','pelle','#7a4a2a'],['Marmo','marmo','#ffffff','lucido'],['Cemento','cemento','#ffffff']];
-$('#varBox').innerHTML=VARIANTS.map((v,i)=>`<button class="rchip" type="button" data-var="${i}" title="${v[0]}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${v[2]};border:1px solid rgba(0,0,0,.2);margin-right:5px;vertical-align:-1px"></i>${v[0]}</button>`).join('');
+const VARIANTS=[
+  ['Rovere','legno','#c9a77c',0,'Legni'],['Noce','noce','#5a4232',0,'Legni'],['Rovere grigio','rovere_grigio','#bdb6ad',0,'Legni'],['Ciliegio','legno_tinto','#e0a17a',0,'Legni'],['Teak','legno_tinto','#d29a5e',0,'Legni'],
+  ['Wengè','legno_tinto','#5e4434',0,'Legni'],['Ebano','legno_tinto','#3a302a','satinato','Legni'],['Frassino chiaro','legno_chiaro','#fff7ec',0,'Legni'],['Legno sbiancato','legno_chiaro','#f4f1ec',0,'Legni'],['Cannettato','cannettato','#c9a77c',0,'Legni'],['Spina di pesce','spina_pesce','#9a6a42',0,'Legni'],
+  ['Laccato bianco','liscio','#f2efe9','satinato','Laccati e metalli'],['Laccato nero','liscio','#1f1e1d','satinato','Laccati e metalli'],['Laccato salvia','liscio','#9aab94','satinato','Laccati e metalli'],['Laccato terracotta','liscio','#b9654a','satinato','Laccati e metalli'],['Laccato blu notte','liscio','#26324a','lucido','Laccati e metalli'],['Ottone','liscio','#c8a45a','metallo','Laccati e metalli'],['Acciaio','liscio','#b9bcc0','metallo','Laccati e metalli'],
+  ['Marmo','marmo','#ffffff','lucido','Pietre'],['Marmo nero','marmo_scuro','#ffffff','lucido','Pietre'],['Marmo verde','marmo_scuro','#8fc4a6','lucido','Pietre'],['Marmo rosso','marmo_scuro','#e5a090','lucido','Pietre'],['Terrazzo','terrazzo','#d98c6a',0,'Pietre'],['Terrazzo grigio','terrazzo','#6f7478',0,'Pietre'],
+  ['Cemento','cemento','#ffffff',0,'Pietre'],['Mosaico blu','mosaico','#3f78b5','lucido','Pietre'],['Mosaico verde','mosaico','#3f8a6a','lucido','Pietre'],['Piastrelle','piastrelle','#ffffff','lucido','Pietre'],['Mattoni','mattoni','#b5653f',0,'Pietre'],
+  ['Lino chiaro','tessuto','#e6dfd3',0,'Tessuti'],['Bouclé','boucle','#ddd5c8',0,'Tessuti'],['Velluto verde','velluto','#2f4f45',0,'Tessuti'],['Velluto blu','velluto','#28364f',0,'Tessuti'],['Velluto rosa','velluto','#c48a8a',0,'Tessuti'],['Velluto senape','velluto','#c79a3a',0,'Tessuti'],
+  ['Pelle cognac','pelle','#7a4a2a',0,'Tessuti'],['Pelle chiara','pelle_bianca','#efe6d8',0,'Tessuti'],['Vimini','vimini','#b8894f',0,'Tessuti'],
+  ['Quadretti rossi','quadretti','#c9433a',0,'Motivi'],['Quadretti blu','quadretti','#3a66a8',0,'Motivi'],['Scacchi bianco e nero','scacchi','#1d1d1d','lucido','Motivi'],['Scacchi verdi','scacchi','#3f6b52',0,'Motivi'],
+  ['Righe blu','righe','#2f5d8a',0,'Motivi'],['Righe gialle','righe','#d8a93a',0,'Motivi'],['Righe sottili','righe_sottili','#2b2b2b',0,'Motivi'],['Pois','pois','#1f1f1f',0,'Motivi'],['Pois rosa','pois','#d47a8c',0,'Motivi'],
+  ['Rombi','rombi','#7a5a8c',0,'Motivi'],['Scozzese','scozzese','#a8322d',0,'Motivi'],['Scozzese verde','scozzese','#2e5a45',0,'Motivi']];
+const varDot=v=>{if(v[1]==='marmo_scuro')return`background:linear-gradient(135deg,#262626 55%,${v[2]} 56%,#262626 70%)`;if(!MOTIF[v[1]])return`background:${v[2]}`;let u='';try{u=motifTex(v[1],v[2]).image.toDataURL('image/png');}catch(e){}return`background:${v[2]} url(${u}) center/300%`;};
+$('#varBox').innerHTML=[...new Set(VARIANTS.map(v=>v[4]))].map(g=>`<div class="varG"><span>${g}</span>`+VARIANTS.map((v,i)=>v[4]!==g?'':`<button class="rchip" type="button" data-var="${i}" title="${v[0]}"><i style="display:inline-block;width:12px;height:12px;border-radius:50%;${varDot(v)};border:1px solid rgba(0,0,0,.2);margin-right:5px;vertical-align:-2px"></i>${v[0]}</button>`).join('')+'</div>').join('');
 $$('[data-var]').forEach(b=>b.onclick=()=>{const v=VARIANTS[+b.dataset.var];sel.forEach(id=>{const p=item(id);if(!p||p.type==='gruppo'&&!p.children)return;p.mat=v[1];p.color=v[2];p.finish=v[3]||'opaco';const g=objs.get(id);if(g)build(g,p);});fillProps();commit();});
 
 $('#pRad').onchange=e=>{const p=sel.length===1&&item(sel[0]);if(!p||p.type!=='forma')return;p.rad=Math.max(0,+e.target.value||0)/100;const g=objs.get(p.id);if(g)build(g,p);commit();};
@@ -2887,7 +2935,7 @@ function insideShot(){let P=roomPoly(),B=polyBox(P),c=roomCenter();
     const d=Math.hypot(px-c[0],pz-c[1])+(z>c[1]?2:0)-(hit?1.5:0);/* from the front of the room, and not right behind a piece of furniture */if(d>bd){bd=d;best=[px,pz];}});
   if(!best)best=[c[0],c[1]+.5];const cam=new THREE.PerspectiveCamera(62,1.6,.05,100);cam.position.set(best[0],Math.min(1.5,state.room.h*.56),best[1]);
   cam.lookAt(c[0]+(c[0]-best[0])*.15,.85,c[1]+(c[1]-best[1])*.15);return{fov:62,p:cam.position.clone(),q:cam.quaternion.clone(),asp:1.6};}
-function exportForPhoto(allWalls){return new Promise((res,rej)=>{const hide=[helperRoot,measureRoot,blobRoot,distLines,prevLine].filter(Boolean),was=hide.map(o=>o.visible);hide.forEach(o=>o.visible=false);
+function exportForPhoto(allWalls){return new Promise((res,rej)=>{const hide=[helperRoot,measureRoot,blobRoot,distLines,prevLine,fatLine].filter(Boolean),was=hide.map(o=>o.visible);hide.forEach(o=>o.visible=false);
   const wv=walls.list.map(x=>[x.w.visible,x.s.visible]);if(allWalls)walls.list.forEach(x=>{x.w.visible=true;x.s.visible=true;});
   const back=()=>{hide.forEach((o,i)=>o.visible=was[i]);walls.list.forEach((x,i)=>{x.w.visible=wv[i][0];x.s.visible=wv[i][1];});};
   try{new THREE.GLTFExporter().parse([roomRoot,itemsRoot],r=>{back();res(r);},{binary:true,onlyVisible:true,maxTextureSize:1024,embedImages:true});}catch(e){back();rej(e);}});}
@@ -2939,7 +2987,7 @@ $$('[data-fm]').forEach(b=>b.onclick=()=>{if(fotoMode===b.dataset.fm)return;foto
    Red: floating, or the weight falls outside the supports. Boxes are the pieces' bounding boxes; weight from size and material. */
 const HOUSE_T=new Set(['parete','zona','tappeto','tappeto_tondo','tetto_casa','scala','scala_casa']),
   WALL_T=new Set(['finestra','porta','portafinestra','arco','tenda','quadro','specchio','mensola','pensile','termoarredo','boiserie','comodino_sospeso','led','specchio_tondo','quadro_astratto','cappa','parete_tv','r_specchio','r_quadro_nero','r_quadro_bianco','r_applique','faretto']);
-const DENS={legno:600,noce:650,rovere_grigio:600,marmo:2700,cemento:2300,piastrelle:2000,mattoni:1800,tessuto:250,velluto:250,boucle:250,pelle:400,pelle_bianca:400,liscio:700},
+const DENS={legno:600,noce:650,rovere_grigio:600,marmo:2700,cemento:2300,piastrelle:2000,mattoni:1800,tessuto:250,velluto:250,boucle:250,pelle:400,pelle_bianca:400,liscio:700,legno_tinto:650,legno_chiaro:600,cannettato:600,marmo_scuro:2700,terrazzo:2400,mosaico:2000,vimini:300,quadretti:250,scacchi:600,righe:250,righe_sottili:250,pois:250,scozzese:250,rombi:250,spina_pesce:600},
   FILL={cubo:1,pannello:1,gamba:.785,cilindro:.785,sfera:.52,cono:.33,piramide:.33,cuneo:.5,tetto:.5,tubo:.45,anello:.3,forma:.8,gruppo:.6};
 const pieceMass=p=>p.w*p.h*p.d*(FILL[p.type]||.3)*(p.finish==='metallo'?2500:(DENS[p.mat]||700));
 function hull2(pts){pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
