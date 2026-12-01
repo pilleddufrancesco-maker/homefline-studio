@@ -346,6 +346,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <button class="chip" id="multiBtn" aria-pressed="false" title="Seleziona più oggetti (anche Maiusc+clic)">Multipla</button>
         <button class="chip" id="snapBtn" aria-pressed="true" title="Aggancia a 5 cm e 15°">Calamita</button>
         <button class="chip" id="stabBtn" type="button" aria-pressed="false" title="Mostra se ogni pezzo sta in piedi">Stabilità</button>
+        <button class="chip" id="fxBtn" type="button" aria-pressed="false" title="Ombre di contatto, luce morbida e bordi lisci mentre costruisci (più pesante per il computer)">Grafica realistica</button>
         <button class="chip fotoChip" id="fotoBtn" type="button" title="Calcola un'immagine della stanza con la luce vera">Foto realistica</button>
         <button class="chip" id="clearMeasures" hidden>Cancella misure</button>
         <label class="chip lenBox" id="lenBox" hidden>Lunghezza <input id="lenIn" type="text" inputmode="decimal" placeholder="cm o 120@90" title="Lunghezza in cm; con @ anche l'angolo: 0 destra, 90 verso di te, 180 sinistra, 270 lontano" aria-label="Lunghezza del prossimo lato in centimetri"></label>
@@ -1480,7 +1481,7 @@ function rayWall(ox,oz,dx,dz){let best=Infinity;for(const e of EDGES){const ex=e
 function roomCenter(){const P=roomPoly(),B=polyBox(P);if(inPoly(B.cx,B.cz,P))return[B.cx,B.cz];let best=null,bd=-1;
   for(let x=B.minX+.25;x<B.maxX;x+=.25)for(let z=B.minZ+.25;z<B.maxZ;z+=.25)if(inPoly(x,z,P)){const d=Math.min(rayWall(x,z,1,0),rayWall(x,z,-1,0),rayWall(x,z,0,1),rayWall(x,z,0,-1));if(d>bd){bd=d;best=[x,z];}}
   return best||[P[0][0],P[0][1]];}
-const walls={list:[]},floorCache={};let floorMesh=null,EDGES=[];
+const walls={list:[]},floorCache={};let floorMesh=null,EDGES=[],ceilRoot=null;
 /* floors: label, tile size in metres, roughness; real = Poly Haven set (tint = colour multiplied on the photo) */
 const FLOORS={parquet:{l:'Parquet rovere',sz:1.5,ro:.55,real:'parquet'},spina:{l:'Parquet a spina di pesce',sz:3,ro:.55,real:'spina'},
   doghe_chiare:{l:'Doghe larghe chiare',sz:2.4,ro:.7},doghe_scure:{l:'Doghe larghe scure',sz:2.4,ro:.78},parquet_scuro:{l:'Parquet noce',sz:1.7,ro:.5,real:'parquet_tinto',tint:'#8a6a52'},
@@ -1524,6 +1525,11 @@ function buildRoom(){markScene();
     const s=new THREE.Group();s.position.copy(w.position);s.rotation.y=ang;
     wallPieces(e.L-.01,.08,ops.filter(o=>o.y0<.09).map(o=>({u0:o.u0-.005,u1:o.u1-.005,y0:0,y1:.08}))).forEach(([u0,u1])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(u1-u0,.08,.012),skm);
       m.position.set(.005+u0+(u1-u0)/2,.04,-sg*(t/2+.006));s.add(m);});roomRoot.add(s);walls.list.push({w,s,e});});
+  /* ceiling (walk view only): plaster, a shadow gap along the walls and recessed spotlights on a grid inside the plan */
+  {ceilRoot=new THREE.Group();ceilRoot.visible=false;const cs=new THREE.Mesh(new THREE.ShapeGeometry(shape),M('#f4f2ee',{roughness:.95,emissive:'#d8d3cb',emissiveIntensity:.62}));cs.material.userData.glow=false;cs.rotation.x=Math.PI/2;cs.position.y=H;cs.material.side=THREE.DoubleSide;
+    cs.userData.ns=true;ceilRoot.add(cs);const spotG=new THREE.CylinderGeometry(.045,.045,.012,24),ringG=new THREE.CylinderGeometry(.06,.06,.008,24),spM=new THREE.MeshBasicMaterial({color:0xfff6e6,toneMapped:false}),rgM=M('#d9d6d0',{roughness:.4,metalness:.3});
+    const st=1.3,x0=B.minX+st/2,z0=B.minZ+st/2;for(let x=x0;x<B.maxX;x+=st)for(let z=z0;z<B.maxZ;z+=st){if(!inPoly(x,z,P))continue;const r=new THREE.Mesh(ringG,rgM);r.position.set(x,H-.004,z);const sp=new THREE.Mesh(spotG,spM);sp.position.set(x,H-.007,z);ceilRoot.add(r,sp);}
+    ceilRoot.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});roomRoot.add(ceilRoot);}
   lastOpen=typeof state!=='undefined'?openSig():'';
   if(R.grid){const pts=[];
     const cut=(f,isX)=>{const hits=[];for(const e of EDGES){const a0=isX?e.a[0]:e.a[1],b0=isX?e.b[0]:e.b[1],a1=isX?e.a[1]:e.a[0],b1=isX?e.b[1]:e.b[0];
@@ -3157,6 +3163,7 @@ function seriesCopy(){const p=sel.length===1&&item(sel[0]);if(!p){toast('Selezio
   select(ids);commit();toast(`${n} copie a ${Math.round(st*100)} cm l'una dall'altra`);}
 $('#stabBtn').onclick=()=>{stabOn=!stabOn;$('#stabBtn').setAttribute('aria-pressed',stabOn);computeStab();wake();toast(stabOn?'Semaforo acceso: verde stabile, giallo incerto, rosso cade o vola':'Semaforo spento');};
 $('#pSoft').oninput=e=>{const v=+e.target.value/100;sel.forEach(id=>{const p=item(id);if(p&&p.type in SOFT_T){p.soft=v;const g=objs.get(id);if(g)build(g,p);}});markScene();};$('#pSoft').onchange=()=>commit();
+$('#fxBtn').onclick=()=>fxSet(!FX.on);
 $('#aLegs').onclick=addLegs;$('#serGo').onclick=seriesCopy;$('#pFix').onchange=e=>{const p=sel.length===1&&item(sel[0]);if(!p)return;p.fix=e.target.checked||undefined;commit();fillProps();};
 
 /* =================== laboratorio oggetti & i miei oggetti ===================
@@ -3274,7 +3281,36 @@ $('#objCancel').onclick=()=>{saveIds=null;try{$('#objDlg').close();}catch(e){$('
 objsReady=true;labUI();renderObjs();
 
 /* =================== loop =================== */
-function resize(){wake(600);const w=vp.clientWidth,h=vp.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+/* =================== realistic graphics while you build ===================
+   Ambient occlusion (contact shadows where things meet: under the sofa, in corners, between cushions), a soft glow on
+   windows and lamps, sharper shadows and anti-aliasing. Scripts load only when it is switched on. */
+const FX={on:false,ready:false,loading:null,composer:null,ssao:null,fxaa:null};
+const FX_URLS=['shaders/CopyShader.js','postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/ShaderPass.js','postprocessing/MaskPass.js','math/SimplexNoise.js',
+  'shaders/SSAOShader.js','postprocessing/SSAOPass.js','shaders/LuminosityHighPassShader.js','postprocessing/UnrealBloomPass.js','shaders/GammaCorrectionShader.js','shaders/FXAAShader.js']
+  .map(f=>'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/'+f);
+const fxScript=u=>new Promise((ok,ko)=>{const e=document.createElement('script');e.src=u;e.crossOrigin='anonymous';e.onload=ok;e.onerror=()=>ko(new Error(u));document.head.appendChild(e);});
+function fxDefault(){try{const v=localStorage.getItem('hf_fx');if(v!=null)return v==='1';}catch(e){}
+  const mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);return!mobile&&(navigator.hardwareConcurrency||4)>=4&&!!renderer.capabilities.isWebGL2;}
+async function fxSet(on,quiet){FX.on=on;try{localStorage.setItem('hf_fx',on?'1':'0');}catch(e){}const b=document.getElementById('fxBtn');if(b)b.setAttribute('aria-pressed',on);
+  sun.shadow.mapSize.set(on?4096:2048,on?4096:2048);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}shadowDirty=true;
+  if(on&&!FX.ready){if(!FX.loading)FX.loading=(async()=>{for(const u of FX_URLS)await fxScript(u);fxBuild();})();
+    try{await FX.loading;}catch(e){FX.loading=null;FX.on=false;if(b)b.setAttribute('aria-pressed',false);if(!quiet)toast('Grafica realistica non disponibile senza connessione');return;}}
+  if(!quiet)toast(on?'Grafica realistica: ombre di contatto, luce morbida e bordi lisci':'Grafica veloce');wake(800);}
+function fxBuild(){const w=vp.clientWidth||800,h=vp.clientHeight||600,c=new THREE.EffectComposer(renderer);c.setPixelRatio(renderer.getPixelRatio());c.setSize(w,h);
+  const ao=new THREE.SSAOPass(scene,camera,w,h);ao.kernelRadius=.2;ao.minDistance=.00002;ao.maxDistance=.002;c.addPass(ao);
+  /* stronger, more photographic contact shadows */
+  ao.ssaoMaterial.fragmentShader=ao.ssaoMaterial.fragmentShader.replace('gl_FragColor = vec4( vec3( 1.0 - occlusion ), 1.0 );','gl_FragColor = vec4( vec3( pow( 1.0 - occlusion, 2.6 ) ), 1.0 );');ao.ssaoMaterial.needsUpdate=true;
+  /* faded walls, glass, helper lines and the gizmo stay out of the depth/normal pass (they would cast ghost shadows) */
+  const ro=ao.renderOverride.bind(ao);ao.renderOverride=(r,mat,rt,cc,ca)=>{const hid=[];scene.traverse(o=>{if(!o.visible||!(o.isMesh||o.isLine||o.isPoints||o.isSprite))return;
+    const ms=Array.isArray(o.material)?o.material:[o.material];if(o.isLine||o.isPoints||ms.some(x=>!x||x.visible===false||x.colorWrite===false||(x.transparent&&x.opacity<.98)||x.depthTest===false||x.depthWrite===false)){o.visible=false;hid.push(o);}});
+    try{ro(r,mat,rt,cc,ca);}finally{hid.forEach(o=>o.visible=true);}};
+  const bl=new THREE.UnrealBloomPass(new THREE.Vector2(w,h),.18,.45,.94);c.addPass(bl);
+  c.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));const fx=new THREE.ShaderPass(THREE.FXAAShader);c.addPass(fx);
+  Object.assign(FX,{composer:c,ssao:ao,bloom:bl,fxaa:fx,ready:true});fxSize();}
+function fxSize(){if(!FX.ready)return;const w=vp.clientWidth,h=vp.clientHeight,pr=renderer.getPixelRatio();if(!w||!h)return;FX.composer.setPixelRatio(pr);FX.composer.setSize(w,h);
+  FX.fxaa.material.uniforms.resolution.value.set(1/(w*pr),1/(h*pr));}
+function drawFrame(){if(FX.on&&FX.ready){/* evening: the glow threshold drops so lamps shine */FX.bloom.threshold=state.light==='sera'?.6:.94;FX.composer.render();}else renderer.render(scene,camera);}
+function resize(){wake(600);const w=vp.clientWidth,h=vp.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();fxSize();}
 new ResizeObserver(resize).observe(vp);
 let last=performance.now();
 /* resolution follows the device: if drawing is slow while the user moves, lower the pixel ratio a step (never below 1) */
@@ -3290,9 +3326,10 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
     c.y=1.6;camera.rotation.set(walk.pitch,walk.yaw,0,'YXZ');}
   else{if(anim){const k=Math.min(1,(now-anim.s)/650),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;camera.position.lerpVectors(anim.p0,anim.p1,e);orbit.target.lerpVectors(anim.t0,anim.t1,e);if(k>=1)anim=null;}if(orbit.update())wake();}
   updateWalls();syncBlobs();if(tc.dragging)helperRoot.children.forEach(h=>h.update());drawOverlay();
-  if(shadowDirty){renderer.shadowMap.needsUpdate=true;shadowDirty=false;}renderer.render(scene,camera);if(now<=drawUntil)adapt(now);}
+  if(ceilRoot)ceilRoot.visible=!!walk&&!state.room.free&&!state.room.bench;
+  if(shadowDirty){renderer.shadowMap.needsUpdate=true;shadowDirty=false;}drawFrame();if(now<=drawUntil)adapt(now);}
 const R0=state.room,B0=polyBox(roomPoly());camera.position.set(B0.cx+B0.w*.85,R0.h*1.55+1,B0.cz+B0.d*1.25+.6);orbit.target.set(B0.cx,.7,B0.cz);
-rebuildAll();commit();resize();requestAnimationFrame(loop);initCloud();initSync();detectJarvis().then(initAssistant).then(initJarvis);
+rebuildAll();commit();resize();requestAnimationFrame(loop);if(fxDefault())fxSet(true,true);initCloud();initSync();detectJarvis().then(initAssistant).then(initJarvis);
 initHome();
 })();
 </script>
