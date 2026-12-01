@@ -66,6 +66,7 @@ button{cursor:pointer}
 .viewport canvas{display:block;width:100%;height:100%}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lbl{position:absolute;transform:translate(-50%,-50%);background:var(--panel);color:var(--ink);border:1px solid var(--line);font-family:var(--f-mono);font-size:11px;padding:2px 6px;border-radius:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lbl.st{font-family:var(--f-body);font-weight:700;font-size:12px;width:22px;height:22px;padding:0;display:grid;place-items:center;border-radius:50%;color:#fff;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}.lbl.stg{background:#2e9d5b}.lbl.sty{background:#e0a400;color:#1E1E1E}.lbl.str{background:#d23b2e}
 .lbl.acc{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .lbl.name{font-family:var(--f-body);font-weight:500;background:transparent;border-color:transparent;color:var(--ink);text-shadow:0 0 3px var(--scene),0 0 3px var(--scene)}
 .roomTag{position:absolute;top:12px;left:12px;font-family:var(--f-mono);font-size:12px;background:var(--panel);border:1px solid var(--line);padding:4px 8px;border-radius:6px;pointer-events:none;font-variant-numeric:tabular-nums}
@@ -126,6 +127,7 @@ dialog.dlg h3{margin:0;font-size:17px}
 .sc3Slot.ok{border-style:solid;border-color:var(--accent)}.sc3Slot i{display:block;aspect-ratio:4/3;border-radius:6px;background:repeating-conic-gradient(#d9d4cb 0 25%,#efebe4 0 50%) 0 0/16px 16px center;background-size:contain;margin-bottom:4px}
 .sc3Slot b{font-size:13px}.sc3Slot small{font-size:11px;color:var(--muted)}.sc3Slot input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .sc3Check{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.45;display:flex;flex-direction:column;gap:3px}.sc3Check .ok{color:var(--ok,#2e7d4f)}.sc3Check .wa{color:#b26b00}.sc3Check .ko{color:var(--danger)}.sc3Check b{font-weight:600}
+.pStab{border-radius:8px;padding:7px 10px;font-size:13px;font-weight:500}.pStab.g{background:#e3f4ea;color:#1f6b3f}.pStab.y{background:#fdf1d2;color:#7a5600}.pStab.r{background:#fbe1de;color:#9a2418}
 .fotoChip{border-color:var(--accent);color:var(--ink)}.fotoChip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .foto{position:fixed;inset:0;z-index:30;background:rgba(10,10,9,.72);display:grid;place-items:center;padding:16px}
 .fotoBox{width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
@@ -337,6 +339,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         </div>
         <button class="chip" id="multiBtn" aria-pressed="false" title="Seleziona più oggetti (anche Maiusc+clic)">Multipla</button>
         <button class="chip" id="snapBtn" aria-pressed="true" title="Aggancia a 5 cm e 15°">Calamita</button>
+        <button class="chip" id="stabBtn" type="button" aria-pressed="false" title="Mostra se ogni pezzo sta in piedi">Stabilità</button>
         <button class="chip fotoChip" id="fotoBtn" type="button" title="Calcola un'immagine della stanza con la luce vera">Foto realistica</button>
         <button class="chip" id="clearMeasures" hidden>Cancella misure</button>
         <label class="chip lenBox" id="lenBox" hidden>Lunghezza <input id="lenIn" type="text" inputmode="decimal" placeholder="cm o 120@90" title="Lunghezza in cm; con @ anche l'angolo: 0 destra, 90 verso di te, 180 sinistra, 270 lontano" aria-label="Lunghezza del prossimo lato in centimetri"></label>
@@ -493,6 +496,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
           </div>
 
           <div id="objEdit" class="pane" hidden>
+            <div class="pStab" id="pStab" hidden></div>
             <label class="f">Nome <input id="pName"></label>
             <div class="seg" role="group" aria-label="Solido o foro" style="align-self:flex-start">
               <button id="tSolid" aria-pressed="true">Solido</button>
@@ -506,6 +510,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
                 <label class="f">Altezza <input type="number" id="pH" min="1" step="1"></label>
               </div>
               <label class="check" style="margin-top:8px"><input type="checkbox" id="pLock"> Mantieni le proporzioni</label>
+              <label class="check" style="margin-top:6px"><input type="checkbox" id="pFix"> Fissato al muro (mensole, pensili, pezzi appesi)</label>
+              <div class="row" style="margin-top:8px;align-items:flex-end"><label class="f">Copie <input type="number" id="serN" value="3" min="1" max="50"></label><label class="f">Direzione <select id="serAx"><option value="x">Larghezza</option><option value="y">In alto</option><option value="z">Profondità</option></select></label><label class="f">Passo cm <input type="number" id="serStep" value="30" step="1"></label><button class="btn sm" id="serGo" type="button">Copia in serie</button></div>
               <label class="f" id="pRadWrap" hidden style="margin-top:8px">Angoli arrotondati (raggio cm) <input type="number" id="pRad" min="0" max="200" step="1"></label>
               <p class="acc" id="pAcc" hidden style="margin-top:8px"></p>
               <button class="btn sm" id="pScaleOk" hidden style="margin-top:8px">Misure verificate</button>
@@ -541,6 +547,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
               <button class="btn" id="aRot90">Ruota 90°</button>
               <button class="btn" id="aMirror">Specchia</button>
               <button class="btn" id="aDrop" title="Appoggia sull'oggetto sotto o sul pavimento">Fai cadere</button>
+              <button class="btn" id="aLegs" type="button" title="Mette 4 gambe sotto il pezzo, fino a terra">Aggiungi gambe</button>
               <button class="btn" id="aUngroup" hidden>Separa gruppo</button>
               <button class="btn danger" id="aDel">Elimina</button>
             </div>
@@ -1143,6 +1150,8 @@ const CATALOG={
    const gm=prim(()=>wedge(true));gm(g,p,m);const a=Math.atan2(p.h,p.d/2),L=Math.hypot(p.h,p.d/2)+.32,tm=M('#8a4b37',{roughness:.85,map:patTex('mattoni')});
    for(const s of[-1,1]){const k=bx(g,p.w+.4,.09,L,0,0,0,tm,.01);k.position.set(0,p.h/2+.05,s*(p.d/4+.06));k.rotation.x=s*a;}
    bx(g,p.w+.42,.07,.14,0,p.h,0,M('#6e3a2b'),.02);}},
+ pannello:{cat:'Inventa',label:'Pannello',kw:'piano tavola ripiano mensola scrivania asse',w:1.2,d:.6,h:.03,color:'#c9a77c',mat:'legno',build(g,p,m){bx(g,p.w,p.h,p.d,0,0,0,m,Math.min(.004,p.h/4));}},
+ gamba:{cat:'Inventa',label:'Gamba',kw:'gamba cilindro supporto piede tubo',w:.04,d:.04,h:.72,color:'#2b2d30',finish:'metallo',build(g,p,m){cy(g,p.w/2,p.w/2,p.h,0,0,0,m,24).scale.z=p.d/p.w;}},
  cubo:{cat:'Inventa',label:'Cubo',kw:'scatola',w:.5,d:.5,h:.5,color:'#C6AA80',build:prim(()=>new THREE.BoxGeometry(1,1,1))},
  cilindro:{cat:'Inventa',label:'Cilindro',w:.4,d:.4,h:.6,color:'#d1a033',build:prim(()=>new THREE.CylinderGeometry(.5,.5,1,40))},
  sfera:{cat:'Inventa',label:'Sfera',kw:'palla',w:.5,d:.5,h:.5,color:'#c2453b',build:prim(()=>new THREE.SphereGeometry(.5,32,20))},
@@ -1259,7 +1268,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.shadowMa
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.78;
 /* draw only when something changes: the shadow map is redrawn only when the scene changes, never for camera moves */
 renderer.shadowMap.autoUpdate=false;let drawUntil=0,shadowDirty=true;
-const wake=ms=>{drawUntil=Math.max(drawUntil,performance.now()+(ms||350));};const markScene=()=>{shadowDirty=true;wake(500);};
+const wake=ms=>{drawUntil=Math.max(drawUntil,performance.now()+(ms||350));};let stabDirty=true;const markScene=()=>{shadowDirty=true;stabDirty=true;wake(500);};
 ['pointerdown','pointermove','pointerup','wheel','keydown','keyup','touchmove'].forEach(ev=>window.addEventListener(ev,()=>wake(),{passive:true,capture:true}));
 vp.prepend(renderer.domElement);
 const scene=new THREE.Scene();
@@ -1518,7 +1527,9 @@ tc.addEventListener('dragging-changed',e=>{orbit.enabled=!e.value&&!walk;
   if(e.value){if(tc.object===pivot){pivot.updateMatrixWorld();dragStart={inv:pivot.matrixWorld.clone().invert(),objs:sel.map(id=>{const g=objs.get(id);g.updateMatrix();return[g,g.matrix.clone()];})};}else dragStart=null;}
   else bakeTransform();});
 const _m=new THREE.Matrix4();
-tc.addEventListener('objectChange',()=>{markScene();if(sel.length===1){const p0=item(sel[0]);if(p0&&OPEN_T.includes(p0.type)&&tc.getMode()==='translate'){const o0=tc.object;const q={pos:[o0.position.x,o0.position.y,o0.position.z],rot:[0,o0.rotation.y,0],w:p0.w};if(snapToWall(q)){o0.position.x=q.pos[0];o0.position.z=q.pos[2];o0.rotation.y=q.rot[1];}}}const o=tc.object;if(!o)return;if(o.position.y<0)o.position.y=0;const B=polyBox(roomPoly());
+tc.addEventListener('objectChange',()=>{markScene();if(snapOn&&sel.length===1&&tc.getMode()==='translate'&&tc.object&&tc.object!==pivot){const o=tc.object;o.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(o);if(!b.isEmpty()){let best=null;
+    if(Math.abs(b.min.y)<.03)best=-b.min.y;objs.forEach((g2,id2)=>{if(id2===sel[0])return;const B=new THREE.Box3().setFromObject(g2);if(B.isEmpty())return;if(B.max.x<=b.min.x||B.min.x>=b.max.x||B.max.z<=b.min.z||B.min.z>=b.max.z)return;
+      const d=B.max.y-b.min.y;if(Math.abs(d)<.03&&(best==null||Math.abs(d)<Math.abs(best)))best=d;});if(best!=null&&Math.abs(best)>1e-4)o.position.y+=best;}}if(sel.length===1){const p0=item(sel[0]);if(p0&&OPEN_T.includes(p0.type)&&tc.getMode()==='translate'){const o0=tc.object;const q={pos:[o0.position.x,o0.position.y,o0.position.z],rot:[0,o0.rotation.y,0],w:p0.w};if(snapToWall(q)){o0.position.x=q.pos[0];o0.position.z=q.pos[2];o0.rotation.y=q.rot[1];}}}const o=tc.object;if(!o)return;if(o.position.y<0)o.position.y=0;const B=polyBox(roomPoly());
   o.position.x=Math.max(B.minX-2,Math.min(B.maxX+2,o.position.x));o.position.z=Math.max(B.minZ-2,Math.min(B.maxZ+2,o.position.z));
   if(o===pivot&&dragStart){pivot.updateMatrixWorld();_m.multiplyMatrices(pivot.matrixWorld,dragStart.inv);for(const[g,m0]of dragStart.objs){const m=_m.clone().multiply(m0);m.decompose(g.position,g.quaternion,g.scale);}}
   else if(o!==pivot)liveProps(o);});
@@ -1741,7 +1752,7 @@ renderLib();$('#libSearch').oninput=e=>renderLib(e.target.value);setTimeout(catT
 
 /* object props */
 const pf=['pName','pW','pD','pH','pX','pZ','pY','pRot','pColor','pFinish','pMat','pLock','pMulti'].reduce((o,k)=>(o[k]=$('#'+k),o),{});
-function fillProps(){const one=sel.length===1&&item(sel[0]);$('#pRadWrap').hidden=!(one&&one.type==='forma');if(one&&one.type==='forma')$('#pRad').value=cm(one.rad||0);$('#objEmpty').hidden=sel.length>0;$('#objEdit').hidden=!one;$('#multiEdit').hidden=sel.length<2;
+function fillProps(){const one=sel.length===1&&item(sel[0]);{const el=$('#pStab');if(one){const s2=stabOf(one.id);el.hidden=!s2;if(s2){el.className='pStab '+s2[0];el.textContent=(s2[0]==='g'?'✓ Stabile: ':s2[0]==='y'?'! Incerto: ':'✕ Instabile: ')+s2[1];}$('#pFix').checked=!!one.fix;}else el.hidden=true;}$('#pRadWrap').hidden=!(one&&one.type==='forma');if(one&&one.type==='forma')$('#pRad').value=cm(one.rad||0);$('#objEmpty').hidden=sel.length>0;$('#objEdit').hidden=!one;$('#multiEdit').hidden=sel.length<2;
   if(sel.length>1){$('#multiTitle').textContent=`${sel.length} oggetti selezionati`;const hh=sel.some(id=>item(id).hole);$('#aGroup').textContent=hh?'Raggruppa e scava':'Raggruppa';}
   if(!one)return;const p=one;
   pf.pName.value=p.name;pf.pW.value=cm(p.w);pf.pD.value=cm(p.d);pf.pH.value=cm(p.h);pf.pX.value=cm(p.pos[0]);pf.pZ.value=cm(p.pos[2]);pf.pY.value=cm(p.pos[1]);
@@ -2080,6 +2091,8 @@ function drawOverlay(){const R=state.room;distLines.visible=false;
   if(prevLabel&&(prevLine.visible||roomLine.visible))lbl('prev',prevLabel.text,prevLabel.pos,'acc');
   if(tool==='room'||tool==='shape')rPts.forEach((a,i)=>{const b=rPts[i+1];if(b)lbl('rp'+i,fmt(a.distanceTo(b)),a.clone().lerp(b,.5));});
   else if((view==='pianta'||tool==='corners')&&!anim&&!walk)EDGES.forEach((e,i)=>lbl('w'+i,fmt(e.L),new THREE.Vector3(e.mx+e.nx*.3,.02,e.mz+e.nz*.3),tool==='corners'?'acc':''));
+  if((stabOn||sel.length)&&!anim&&!walk&&!tc.dragging)state.items.forEach(p=>{if(!onLv(p)||(!stabOn&&!sel.includes(p.id)))return;const s2=stabOf(p.id);if(!s2)return;const g=objs.get(p.id);if(!g)return;
+    const b=new THREE.Box3().setFromObject(g);if(b.isEmpty())return;lbl('st'+p.id,s2[0]==='g'?'✓':s2[0]==='y'?'!':'✕',new THREE.Vector3((b.min.x+b.max.x)/2,b.max.y+(sel.includes(p.id)?.26:.08),(b.min.z+b.max.z)/2),'st st'+s2[0]);});
   if(view==='pianta'&&!anim)state.items.forEach(p=>{if(sel.includes(p.id))return;const g=objs.get(p.id);if(!g)return;const b=new THREE.Box3().setFromObject(g);if(b.isEmpty())return;lbl('n'+p.id,p.name,b.getCenter(new THREE.Vector3()).setY(b.max.y),'name');});
   lblPool.forEach((el,k)=>{if(!lblUsed.has(k))el.hidden=true;});lblUsed.clear();}
 
@@ -2091,7 +2104,7 @@ const RULES=`Sei Mō, l'assistente creativo di Homefline Studio, un'app per prog
 SISTEMA DI COORDINATE: metri. Pavimento a y=0. Asse x verso destra, asse z verso chi guarda: la parete di fondo è quella con z minima, quella davanti con z massima. x,y,z di un oggetto = centro della sua BASE (y = altezza da terra del fondo dell'oggetto). rot_deg = rotazione attorno all'asse verticale in gradi; con 0 il davanti dell'oggetto guarda verso +z (schienali, testiere e retro dei mobili stanno verso -z). Con rot_deg 90 il davanti guarda verso +x, con -90 verso -x, con 180 verso -z. w = larghezza lungo x (prima della rotazione), d = profondità lungo z, h = altezza.
 REGOLE: tieni gli oggetti dentro la pianta della stanza (poligono di punti [x,z]) e appoggiati alle pareti con il retro quando ha senso; evita sovrapposizioni con gli oggetti esistenti (guarda x,z,w,d,rot_deg); per appoggiare qualcosa sopra un altro oggetto usa y = y_sotto + h_sotto. Per un mobile su una parete: retro contro la parete, cioè coordinata = posizione parete ∓ d/2.
 TIPI DISPONIBILI: ${CAT_TXT}.
-Porte (porta, portafinestra, arco) e finestre vanno messe DENTRO una parete (stessa linea della parete e parallele): così aprono davvero il muro. La scena riguarda solo il piano aperto (campo piano). 'forma' è una forma libera (contorno in shape relativo al centro, bw/bd sue misure): non crearla, ma puoi cambiarne misure. Per una casa a più piani c'è 'scala_casa'; per il tetto 'tetto_casa' appoggiato a y = altezza stanza. Per dividere una casa usa 'parete' (tramezzo) e 'zona' (pavimento diverso per ogni stanza, con name = nome della stanza).
+Ogni oggetto ha 'stabilita' (perché sta o non sta in piedi): costruisci mobili che stanno in piedi (gambe sotto i piani, peso dentro gli appoggi, mensole vicino al muro). Per costruire usa 'pannello' (piani, ripiani) e 'gamba'. Porte (porta, portafinestra, arco) e finestre vanno messe DENTRO una parete (stessa linea della parete e parallele): così aprono davvero il muro. La scena riguarda solo il piano aperto (campo piano). 'forma' è una forma libera (contorno in shape relativo al centro, bw/bd sue misure): non crearla, ma puoi cambiarne misure. Per una casa a più piani c'è 'scala_casa'; per il tetto 'tetto_casa' appoggiato a y = altezza stanza. Per dividere una casa usa 'parete' (tramezzo) e 'zona' (pavimento diverso per ogni stanza, con name = nome della stanza).
 I tipi che iniziano con r_ sono mobili veri della Collezione (modelli 3D realistici): preferiscili quando esistono, e cambia le misure solo in proporzione.
 INVENTARE: combina forme base (cubo, cilindro, sfera, cono, piramide, cuneo, tetto, tubo, anello). Per scavare: crea i pezzi foro (hole:true o i tipi foro…) sovrapposti al solido, poi chiama group_items con gli id di solido e fori. Misure piccole sono in metri (2 cm = 0.02).
 COLORI esadecimali (#rrggbb). mat: liscio, legno (rovere), noce, rovere_grigio, tessuto (lino), velluto, boucle, pelle, pelle_bianca, marmo, cemento, piastrelle, mattoni. Rovere, noce, rovere grigio, marmo, cemento, piastrelle e pelle marrone hanno il loro colore vero; lino, velluto, bouclé e pelle chiara prendono il colore scelto. finish: opaco, satinato, lucido, metallo.
@@ -2099,7 +2112,7 @@ OGGETTI SPECIALI: type "modello" (importato da file 3D) e "scan" (rilievo da una
 CONTROLLI: le tue modifiche vengono mostrate all'utente come anteprima, che lui applica o scarta. Gli strumenti rifiutano misure fuori scala (campo "rifiutati") e segnalano problemi (campo "avvisi": fuori dalla stanza, sovrapposizioni, più alto del soffitto). Se un avviso indica un errore tuo, correggilo con update_items prima di rispondere; se la sovrapposizione è voluta (es. oggetto appoggiato o foro), ignoralo. Se per un pezzo da stampare manca una misura indispensabile, chiedila invece di inventarla.
 Fai tutte le modifiche in poche chiamate (passa liste di oggetti). Alla fine scrivi cosa hai fatto, con le misure principali in cm.`;
 function sceneForAI(){const R=state.room;return JSON.stringify({stanza:{pianta_xz:roomPoly().map(p=>[r2(p[0]),r2(p[1])]),altezza:r2(R.h),pareti:R.wall,pavimento:R.floor,luce:state.light},
-  piano:(state.floors[state.lv||0]||{}).name,oggetti:state.items.filter(onLv).map(p=>({id:p.id,type:p.type,name:p.name,fonte:p.type==='scan'?'rilievo da foto (approssimato)':p.type==='modello'?(p.scaleOk?'modello importato, misure verificate':'modello importato, scala non verificata'):undefined,w:r2(p.w),d:r2(p.d),h:r2(p.h),x:r2(p.pos[0]),y:r2(p.pos[1]),z:r2(p.pos[2]),rot_deg:deg(p.rot[1]),color:p.color,mat:p.mat,hole:p.hole||undefined})),selezionati:sel});}
+  piano:(state.floors[state.lv||0]||{}).name,oggetti:state.items.filter(onLv).map(p=>({id:p.id,stabilita:(stabOf(p.id)||[])[1],type:p.type,name:p.name,fonte:p.type==='scan'?'rilievo da foto (approssimato)':p.type==='modello'?(p.scaleOk?'modello importato, misure verificate':'modello importato, scala non verificata'):undefined,w:r2(p.w),d:r2(p.d),h:r2(p.h),x:r2(p.pos[0]),y:r2(p.pos[1]),z:r2(p.pos[2]),rot_deg:deg(p.rot[1]),color:p.color,mat:p.mat,hole:p.hole||undefined})),selezionati:sel});}
 function chatMsg(cls,text){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;$('#chat').appendChild(d);d.scrollIntoView({block:'nearest'});return d;}
 const numOr=(v,f)=>{const n=Number(v);return isFinite(n)?n:f;};
 function applyFields(p,f){if(f.name!=null)p.name=String(f.name).slice(0,60);['w','d','h'].forEach(k=>{if(f[k]!=null)p[k]=Math.max(.005,Math.min(30,numOr(f[k],p[k])));});
@@ -2896,6 +2909,64 @@ async function fotoRealistica(){if(fotoRun)return;if(asking){toast('Aspetta che 
   catch(e){console.warn('foto realistica',e);info.textContent='Su questo dispositivo la foto realistica non riesce: '+String((e&&e.message)||e).slice(0,90);}}
 $('#fotoBtn').onclick=fotoRealistica;
 $$('[data-fm]').forEach(b=>b.onclick=()=>{if(fotoMode===b.dataset.fm)return;fotoMode=b.dataset.fm;const r=fotoRun;if(r){r.stop=true;cancelAnimationFrame(r.raf);try{if(r.rr){r.rr.dispose();r.rr.forceContextLoss();}}catch(e){}fotoRun=null;}fotoRealistica();});
+
+/* =================== stability (traffic light) ===================
+   Green: on the floor, resting on other pieces with the weight inside the supports, fixed to a wall or hung from the ceiling.
+   Yellow: weight close to the edge of the supports, a tiny support, a slender leg carrying a lot, or resting on something uncertain.
+   Red: floating, or the weight falls outside the supports. Boxes are the pieces' bounding boxes; weight from size and material. */
+const HOUSE_T=new Set(['parete','zona','tappeto','tappeto_tondo','tetto_casa','scala','scala_casa']),
+  WALL_T=new Set(['finestra','porta','portafinestra','arco','tenda','quadro','specchio','mensola','pensile','termoarredo','boiserie','comodino_sospeso','led','specchio_tondo','quadro_astratto','cappa','parete_tv','r_specchio','r_quadro_nero','r_quadro_bianco','r_applique','faretto']);
+const DENS={legno:600,noce:650,rovere_grigio:600,marmo:2700,cemento:2300,piastrelle:2000,mattoni:1800,tessuto:250,velluto:250,boucle:250,pelle:400,pelle_bianca:400,liscio:700},
+  FILL={cubo:1,pannello:1,gamba:.785,cilindro:.785,sfera:.52,cono:.33,piramide:.33,cuneo:.5,tetto:.5,tubo:.45,anello:.3,forma:.8,gruppo:.6};
+const pieceMass=p=>p.w*p.h*p.d*(FILL[p.type]||.3)*(p.finish==='metallo'?2500:(DENS[p.mat]||700));
+function hull2(pts){pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
+  for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}for(const p of pts.slice().reverse()){while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p);}
+  return lo.slice(0,-1).concat(up.slice(0,-1));}
+/* signed distance of a point inside a convex polygon (+ inside, − outside) */
+function insideDist(H,x,z){if(H.length<3){let d=1e9;H.forEach(q=>d=Math.min(d,Math.hypot(q[0]-x,q[1]-z)));return -d;}let m=1e9;
+  for(let i=0;i<H.length;i++){const a=H[i],b=H[(i+1)%H.length],ex=b[0]-a[0],ez=b[1]-a[1],L=Math.hypot(ex,ez)||1;m=Math.min(m,((x-a[0])*(-ez)+(z-a[1])*ex)/L);}return m;}
+function wallGap(b){let d=1e9;const cs=[[b.min.x,b.min.z],[b.max.x,b.min.z],[b.max.x,b.max.z],[b.min.x,b.max.z]];
+  EDGES.forEach(e=>{const ux=e.dx/e.L,uz=e.dz/e.L;cs.forEach(([x,z])=>{const t=Math.max(0,Math.min(e.L,(x-e.a[0])*ux+(z-e.a[1])*uz)),px=e.a[0]+ux*t,pz=e.a[1]+uz*t;d=Math.min(d,Math.hypot(x-px,z-pz));});});
+  state.items.forEach(q=>{if(q.type!=='parete'||!onLv(q))return;const g=objs.get(q.id);if(!g)return;const B=new THREE.Box3().setFromObject(g);
+    const dx=Math.max(0,B.min.x-b.max.x,b.min.x-B.max.x),dz=Math.max(0,B.min.z-b.max.z,b.min.z-B.max.z);d=Math.min(d,Math.hypot(dx,dz));});return d;}
+let STAB=new Map(),stabOn=false;
+function computeStab(){const R=state.room,L=[];state.items.forEach(p=>{if(!onLv(p))return;const g=objs.get(p.id);if(!g)return;const b=new THREE.Box3().setFromObject(g);if(!b.isEmpty())L.push({p,b,m:pieceMass(p),load:0,sup:[]});});
+  L.sort((a,b)=>a.b.min.y-b.b.min.y);const out=new Map(),fp=b=>[b.min.x,b.min.z,b.max.x,b.max.z];
+  for(const A of L){const p=A.p,b=A.b;if(p.hole)continue;
+    if(HOUSE_T.has(p.type)){out.set(p.id,['g','Fa parte della casa']);continue;}
+    const wallish=p.fix||WALL_T.has(p.type);if(wallish&&wallGap(b)<.15){out.set(p.id,['g','Fissato al muro']);continue;}
+    if(b.max.y>=R.h-.06&&b.min.y>.3){out.set(p.id,['g','Appeso al soffitto']);continue;}
+    const patches=[];let worst='g';
+    if(b.min.y<.012)patches.push(fp(b));
+    else for(const B of L){if(B===A||B.p.hole||Math.abs(b.min.y-B.b.max.y)>.02)continue;const x0=Math.max(b.min.x,B.b.min.x),x1=Math.min(b.max.x,B.b.max.x),z0=Math.max(b.min.z,B.b.min.z),z1=Math.min(b.max.z,B.b.max.z);
+      if(x1-x0>.002&&z1-z0>.002){patches.push([x0,z0,x1,z1]);A.sup.push(B);const s2=out.get(B.p.id);if(s2&&s2[0]==='r')worst='r';else if(s2&&s2[0]==='y'&&worst!=='r')worst='y';}}
+    if(!patches.length){out.set(p.id,['r',wallish?'Non è vicino a un muro: niente lo regge':'Vola: non appoggia su niente']);continue;}
+    const pts=[];patches.forEach(([a,c,d,e])=>pts.push([a,c],[d,c],[d,e],[a,e]));const H=hull2(pts),cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2,m=insideDist(H,cx,cz),size=Math.min(b.max.x-b.min.x,b.max.z-b.min.z);
+    if(m<0){out.set(p.id,['r','Si ribalta: il peso cade fuori dagli appoggi']);continue;}
+    let st='g',why=b.min.y<.012?'Appoggiato a terra':(patches.length>1?`Appoggiato su ${patches.length} sostegni, peso al centro`:'Appoggiato sopra un altro pezzo');
+    /* a leg under a table top is held by the top: no tipping check for pieces that carry something */
+    const braced=b.min.y<.012&&L.some(C=>C!==A&&Math.abs(C.b.min.y-b.max.y)<.02&&C.b.max.x>b.min.x&&C.b.min.x<b.max.x&&C.b.max.z>b.min.z&&C.b.min.z<b.max.z);
+    if(!braced&&m<Math.max(.015,size*.08)){st='y';why='Il peso è vicino al bordo degli appoggi: un urto e cade';}
+    const area=patches.reduce((t,[a,c,d,e])=>t+(d-a)*(e-c),0),fpa=(b.max.x-b.min.x)*(b.max.z-b.min.z);if(st==='g'&&b.min.y>=.012&&area<fpa*.01&&patches.length<3){st='y';why='Appoggia su una superficie minuscola';}
+    if(worst==='r'){st='r';why='Appoggia su un pezzo che non sta in piedi';}else if(worst==='y'&&st==='g'){st='y';why='Appoggia su un pezzo incerto';}
+    out.set(p.id,[st,why]);}
+  /* weight: from the top down, each piece passes its weight (and what it carries) to its supports */
+  for(let i=L.length-1;i>=0;i--){const A=L[i],tot=A.m+A.load;if(A.sup.length)A.sup.forEach(B=>B.load+=tot/A.sup.length);}
+  L.forEach(A=>{const s2=out.get(A.p.id);if(!s2||s2[0]!=='g'||!A.load)return;const thin=Math.min(A.p.w,A.p.d),slender=A.p.h/Math.max(.001,thin);
+    if((slender>30&&A.load>25)||(slender>18&&A.load>80))out.set(A.p.id,['y',`Regge circa ${Math.round(A.load)} kg ed è sottile: potrebbe piegarsi`]);});
+  STAB=out;stabDirty=false;return out;}
+const stabOf=id=>{if(stabDirty&&!tc.dragging)computeStab();return STAB.get(id);};
+/* ---- building tools ---- */
+function addLegs(){const p=sel.length===1&&item(sel[0]),g=p&&objs.get(p.id);if(!g){toast('Seleziona il piano a cui mettere le gambe');return;}const b=new THREE.Box3().setFromObject(g);
+  if(b.min.y<.05){toast('Prima solleva il piano: scrivi in Posizione → Da terra a che altezza deve stare (es. 72 cm)');return;}
+  const ins=Math.max(.04,Math.min(b.max.x-b.min.x,b.max.z-b.min.z)*.08),ids=[];
+  [[b.min.x+ins,b.min.z+ins],[b.max.x-ins,b.min.z+ins],[b.max.x-ins,b.max.z-ins],[b.min.x+ins,b.max.z-ins]].forEach(([x,z])=>{const q=mk('gamba',{h:+b.min.y.toFixed(3),pos:[+x.toFixed(3),0,+z.toFixed(3)]});if(curLv())q.lv=curLv();addRaw(q);ids.push(q.id);});
+  select(ids.concat([p.id]));commit();toast('4 gambe aggiunte sotto il piano: guarda il semaforo di stabilità');}
+function seriesCopy(){const p=sel.length===1&&item(sel[0]);if(!p){toast('Seleziona un pezzo');return;}const n=Math.max(1,Math.min(50,+$('#serN').value|0)),ax=$('#serAx').value,st=(+$('#serStep').value||0)/100;
+  if(!st){toast('Scrivi il passo in cm');return;}const i0={x:0,y:1,z:2}[ax],ids=[p.id];for(let k=1;k<=n;k++){const q=reId(JSON.parse(JSON.stringify(p)));q.ord=nextOrd();q.pos=p.pos.slice();q.pos[i0]=+(q.pos[i0]+st*k).toFixed(3);addRaw(q);ids.push(q.id);}
+  select(ids);commit();toast(`${n} copie a ${Math.round(st*100)} cm l'una dall'altra`);}
+$('#stabBtn').onclick=()=>{stabOn=!stabOn;$('#stabBtn').setAttribute('aria-pressed',stabOn);computeStab();wake();toast(stabOn?'Semaforo acceso: verde stabile, giallo incerto, rosso cade o vola':'Semaforo spento');};
+$('#aLegs').onclick=addLegs;$('#serGo').onclick=seriesCopy;$('#pFix').onchange=e=>{const p=sel.length===1&&item(sel[0]);if(!p)return;p.fix=e.target.checked||undefined;commit();fillProps();};
 
 /* =================== laboratorio oggetti & i miei oggetti ===================
    The workbench is its own little scene (kept in localStorage 'officina3d-banco'): while it is open, saves go there and
