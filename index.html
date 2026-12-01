@@ -379,6 +379,19 @@ input[type=range]{width:100%;accent-color:var(--accent)}
             <p class="note" id="labNote"></p>
             <div class="actions"><button class="btn primary" id="labGo" type="button">Apri il laboratorio</button><button class="btn" id="labSaveBtn" type="button" hidden>Salva oggetto</button></div>
           </div>
+          <div class="labCard" id="sofaCard">
+            <h2>Divano su misura</h2>
+            <p class="note">Scegli misure, forma e tessuto: lo monto sul banco con cuscini morbidi, cuciture e gambe vere. Poi cambi ogni pezzo o premi <b>Salva oggetto</b>. Con <b>Foto realistica</b> lo vedi come in un catalogo.</p>
+            <div class="row"><label class="f">Larghezza cm <input type="number" id="sfW" value="220" min="70" max="500"></label><label class="f">Profondità cm <input type="number" id="sfD" value="95" min="60" max="140"></label>
+              <label class="f">Posti <select id="sfN"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></div>
+            <div class="row"><label class="f">Braccioli <select id="sfArm"><option value="squadrati">Squadrati</option><option value="tondi">Tondi e morbidi</option><option value="sottili">Sottili</option><option value="nessuno">Nessuno</option></select></label>
+              <label class="f">Schienale <select id="sfBack"><option value="alto">Alto con cuscini</option><option value="basso">Basso</option></select></label>
+              <label class="f">Penisola <select id="sfCh"><option value="no">No</option><option value="sx">A sinistra</option><option value="dx">A destra</option></select></label></div>
+            <div class="row"><label class="f">Gambe <select id="sfLeg"><option value="metallo">Metallo nero</option><option value="ottone">Ottone</option><option value="legno">Legno</option><option value="nascoste">Nascoste</option></select></label>
+              <label class="f">Tessuto <select id="sfFab"></select></label></div>
+            <label class="check"><input type="checkbox" id="sfPil" checked> Cuscini decorativi</label>
+            <div class="actions"><button class="btn primary" id="sfGo" type="button">Crea il divano</button></div>
+          </div>
           <div>
             <h2>I miei oggetti</h2>
             <p class="note" id="objNote"></p>
@@ -516,6 +529,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
                 <label class="f">Altezza <input type="number" id="pH" min="1" step="1"></label>
               </div>
               <label class="check" style="margin-top:8px"><input type="checkbox" id="pLock"> Mantieni le proporzioni</label>
+              <label class="f" id="pSoftWrap" hidden style="margin-top:8px">Imbottitura: da rigido a morbido <input type="range" id="pSoft" min="0" max="100" step="1"></label>
               <label class="check" style="margin-top:6px"><input type="checkbox" id="pFix"> Fissato al muro (mensole, pensili, pezzi appesi)</label>
               <div class="row" style="margin-top:8px;align-items:flex-end"><label class="f">Copie <input type="number" id="serN" value="3" min="1" max="50"></label><label class="f">Direzione <select id="serAx"><option value="x">Larghezza</option><option value="y">In alto</option><option value="z">Profondità</option></select></label><label class="f">Passo cm <input type="number" id="serStep" value="30" step="1"></label><button class="btn sm" id="serGo" type="button">Copia in serie</button></div>
               <label class="f" id="pRadWrap" hidden style="margin-top:8px">Angoli arrotondati (raggio cm) <input type="number" id="pRad" min="0" max="200" step="1"></label>
@@ -910,6 +924,19 @@ function bx(g,w,h,d,x,y,z,mat,r){w=Math.max(w,.001);h=Math.max(h,.001);d=Math.ma
   const m=new THREE.Mesh(boxUV(rboxGeo(w,h,d,r),w,h,d),mat);m.position.set(x,y+h/2,z);g.add(m);return m;}
 function cy(g,rt,rb,h,x,y,z,mat,seg){const m=new THREE.Mesh(uvScale(new THREE.CylinderGeometry(rt,rb,h,seg||32),Math.PI*(rt+rb),h),mat);m.position.set(x,y+h/2,z);g.add(m);return m;}
 function prim(geo){return function(g,p,m){const me=new THREE.Mesh(uvScale(geo(),Math.max(p.w,p.d),p.h),m);me.scale.set(p.w,p.h,p.d);me.position.y=p.h/2;g.add(me);};}
+/* padded shape (cushions, upholstery): a superellipsoid fitted to w×h×d — soft 0 = almost a box, 1 = a plump cushion —
+   with a seam around the sides, light wrinkles and fabric UVs in metres (triplanar by the dominant normal) */
+function softGeo(w,h,d,soft){const s=Math.max(0,Math.min(1,soft)),e=.1+.32*s,g=new THREE.SphereGeometry(.5,64,40),P=g.attributes.position,sp=v=>Math.sign(v)*Math.pow(Math.abs(v),e);
+  for(let i=0;i<P.count;i++){const x=P.getX(i)*2,y=P.getY(i)*2,z=P.getZ(i)*2;let X=sp(x),Y=sp(y),Z=sp(z);
+    const side=1-Math.pow(Math.abs(Y),8),gr=1-.03*s*Math.exp(-(Y/.07)*(Y/.07))*side;X*=gr;Z*=gr;
+    const L=Math.hypot(X,Y,Z)||1,wr=.0035*s*Math.sin(X*11+Z*5+Y*3)*Math.sin(Y*9-X*4)*side;
+    P.setXYZ(i,X*w/2+X/L*wr,Y*h/2+Y/L*wr*.5,Z*d/2+Z/L*wr);}
+  g.computeVertexNormals();const N=g.attributes.normal,U=g.attributes.uv;
+  for(let i=0;i<P.count;i++){const ax=Math.abs(N.getX(i)),ay=Math.abs(N.getY(i)),az=Math.abs(N.getZ(i));
+    if(ay>=ax&&ay>=az)U.setXY(i,P.getX(i),P.getZ(i));else if(ax>=az)U.setXY(i,P.getZ(i),P.getY(i));else U.setXY(i,P.getX(i),P.getY(i));}
+  U.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();return g;}
+function softBuild(g,p,m,def){const s=p.soft==null?def:p.soft;if(!(s>0))return false;const me=new THREE.Mesh(softGeo(p.w,p.h,p.d,s),m);me.position.y=p.h/2;g.add(me);return true;}
+const SOFT_T={cubo:0,pannello:0,cuscino:.9,imbottito:.6};
 function wedge(sym){const g=new THREE.BoxGeometry(1,1,1),P=g.attributes.position;for(let i=0;i<P.count;i++)if(P.getY(i)>0)P.setZ(i,sym?0:-.5);g.computeVertexNormals();return g;}
 function tube(){const pts=[[.32,-.5],[.5,-.5],[.5,.5],[.32,.5],[.32,-.5]].map(a=>new THREE.Vector2(a[0],a[1]));return new THREE.LatheGeometry(pts,40);}
 
@@ -1198,9 +1225,11 @@ const CATALOG={
    const gm=prim(()=>wedge(true));gm(g,p,m);const a=Math.atan2(p.h,p.d/2),L=Math.hypot(p.h,p.d/2)+.32,tm=M('#8a4b37',{roughness:.85,map:patTex('mattoni')});
    for(const s of[-1,1]){const k=bx(g,p.w+.4,.09,L,0,0,0,tm,.01);k.position.set(0,p.h/2+.05,s*(p.d/4+.06));k.rotation.x=s*a;}
    bx(g,p.w+.42,.07,.14,0,p.h,0,M('#6e3a2b'),.02);}},
- pannello:{cat:'Inventa',label:'Pannello',kw:'piano tavola ripiano mensola scrivania asse',w:1.2,d:.6,h:.03,color:'#c9a77c',mat:'legno',build(g,p,m){bx(g,p.w,p.h,p.d,0,0,0,m,Math.min(.004,p.h/4));}},
+ pannello:{cat:'Inventa',label:'Pannello',kw:'piano tavola ripiano mensola scrivania asse',w:1.2,d:.6,h:.03,color:'#c9a77c',mat:'legno',build(g,p,m){if(!softBuild(g,p,m,0))bx(g,p.w,p.h,p.d,0,0,0,m,Math.min(.004,p.h/4));}},
+ cuscino:{cat:'Inventa',label:'Cuscino',kw:'cuscino guanciale imbottito morbido divano',w:.45,d:.45,h:.15,color:'#ddd5c8',mat:'boucle',build(g,p,m){if(!softBuild(g,p,m,.9))bx(g,p.w,p.h,p.d,0,0,0,m);}},
+ imbottito:{cat:'Inventa',label:'Blocco imbottito',kw:'imbottito morbido seduta materasso pouf divano schienale',w:.8,d:.8,h:.2,color:'#e6dfd3',mat:'tessuto',build(g,p,m){if(!softBuild(g,p,m,.6))bx(g,p.w,p.h,p.d,0,0,0,m);}},
  gamba:{cat:'Inventa',label:'Gamba',kw:'gamba cilindro supporto piede tubo',w:.04,d:.04,h:.72,color:'#2b2d30',finish:'metallo',build(g,p,m){cy(g,p.w/2,p.w/2,p.h,0,0,0,m,24).scale.z=p.d/p.w;}},
- cubo:{cat:'Inventa',label:'Cubo',kw:'scatola',w:.5,d:.5,h:.5,color:'#C6AA80',build:prim(()=>new THREE.BoxGeometry(1,1,1))},
+ cubo:{cat:'Inventa',label:'Cubo',kw:'scatola',w:.5,d:.5,h:.5,color:'#C6AA80',build(g,p,m){if(!softBuild(g,p,m,0))prim(()=>new THREE.BoxGeometry(1,1,1))(g,p,m);}},
  cilindro:{cat:'Inventa',label:'Cilindro',w:.4,d:.4,h:.6,color:'#d1a033',build:prim(()=>new THREE.CylinderGeometry(.5,.5,1,40))},
  sfera:{cat:'Inventa',label:'Sfera',kw:'palla',w:.5,d:.5,h:.5,color:'#c2453b',build:prim(()=>new THREE.SphereGeometry(.5,32,20))},
  cono:{cat:'Inventa',label:'Cono',w:.5,d:.5,h:.6,color:'#4c8a5a',build:prim(()=>new THREE.ConeGeometry(.5,1,40))},
@@ -1887,7 +1916,7 @@ renderLib();$('#libSearch').oninput=e=>renderLib(e.target.value);setTimeout(catT
 
 /* object props */
 const pf=['pName','pW','pD','pH','pX','pZ','pY','pRot','pColor','pFinish','pMat','pLock','pMulti'].reduce((o,k)=>(o[k]=$('#'+k),o),{});
-function fillProps(){const one=sel.length===1&&item(sel[0]);{const el=$('#pStab');if(one){const s2=stabOf(one.id);el.hidden=!s2;if(s2){el.className='pStab '+s2[0];el.textContent=(s2[0]==='g'?'✓ Stabile: ':s2[0]==='y'?'! Incerto: ':'✕ Instabile: ')+s2[1];}$('#pFix').checked=!!one.fix;}else el.hidden=true;}$('#pRadWrap').hidden=!(one&&one.type==='forma');if(one&&one.type==='forma')$('#pRad').value=cm(one.rad||0);$('#objEmpty').hidden=sel.length>0;$('#objEdit').hidden=!one;$('#multiEdit').hidden=sel.length<2;
+function fillProps(){const one=sel.length===1&&item(sel[0]);{const el=$('#pStab');if(one){const s2=stabOf(one.id);el.hidden=!s2;if(s2){el.className='pStab '+s2[0];el.textContent=(s2[0]==='g'?'✓ Stabile: ':s2[0]==='y'?'! Incerto: ':'✕ Instabile: ')+s2[1];}$('#pFix').checked=!!one.fix;}else el.hidden=true;}$('#pRadWrap').hidden=!(one&&one.type==='forma');{const sw=$('#pSoftWrap'),ok=one&&one.type in SOFT_T;sw.hidden=!ok;if(ok)$('#pSoft').value=Math.round(100*(one.soft==null?SOFT_T[one.type]:one.soft));}if(one&&one.type==='forma')$('#pRad').value=cm(one.rad||0);$('#objEmpty').hidden=sel.length>0;$('#objEdit').hidden=!one;$('#multiEdit').hidden=sel.length<2;
   if(sel.length>1){$('#multiTitle').textContent=`${sel.length} oggetti selezionati`;const hh=sel.some(id=>item(id).hole);$('#aGroup').textContent=hh?'Raggruppa e scava':'Raggruppa';}
   if(!one)return;const p=one;
   pf.pName.value=p.name;pf.pW.value=cm(p.w);pf.pD.value=cm(p.d);pf.pH.value=cm(p.h);pf.pX.value=cm(p.pos[0]);pf.pZ.value=cm(p.pos[2]);pf.pY.value=cm(p.pos[1]);
@@ -2251,7 +2280,7 @@ TIPI DISPONIBILI: ${CAT_TXT}.
 Ogni oggetto ha 'stabilita' (perché sta o non sta in piedi): costruisci mobili che stanno in piedi (gambe sotto i piani, peso dentro gli appoggi, mensole vicino al muro). Per costruire usa 'pannello' (piani, ripiani) e 'gamba'. Porte (porta, portafinestra, arco) e finestre vanno messe DENTRO una parete (stessa linea della parete e parallele): così aprono davvero il muro. La scena riguarda solo il piano aperto (campo piano). 'forma' è una forma libera (contorno in shape relativo al centro, bw/bd sue misure): non crearla, ma puoi cambiarne misure. Per una casa a più piani c'è 'scala_casa'; per il tetto 'tetto_casa' appoggiato a y = altezza stanza. Per dividere una casa usa 'parete' (tramezzo) e 'zona' (pavimento diverso per ogni stanza, con name = nome della stanza).
 I tipi che iniziano con r_ sono mobili veri della Collezione (modelli 3D realistici): preferiscili quando esistono, e cambia le misure solo in proporzione.
 INVENTARE: combina forme base (cubo, cilindro, sfera, cono, piramide, cuneo, tetto, tubo, anello). Per scavare: crea i pezzi foro (hole:true o i tipi foro…) sovrapposti al solido, poi chiama group_items con gli id di solido e fori. Misure piccole sono in metri (2 cm = 0.02).
-COLORI esadecimali (#rrggbb). mat: liscio, legno (rovere), noce, rovere_grigio, legno_tinto (rovere tinto col colore: ciliegio, teak, wengè, ebano), legno_chiaro (frassino col colore), cannettato, tessuto (lino), velluto, boucle, pelle, pelle_bianca, vimini, marmo, marmo_scuro (venato, col colore: nero con #ffffff, verde, rosso), cemento, terrazzo, mosaico, piastrelle, mattoni; motivi nel colore scelto su fondo chiaro: quadretti, scacchi, righe, righe_sottili, pois, spina_pesce, rombi, scozzese. Rovere, noce, rovere grigio, marmo, cemento, piastrelle e pelle marrone hanno il loro colore vero; lino, velluto, bouclé e pelle chiara prendono il colore scelto. finish: opaco, satinato, lucido, metallo.
+COLORI esadecimali (#rrggbb). mat: liscio, legno (rovere), noce, rovere_grigio, legno_tinto (rovere tinto col colore: ciliegio, teak, wengè, ebano), legno_chiaro (frassino col colore), cannettato, tessuto (lino), velluto, boucle, pelle, pelle_bianca, vimini, marmo, marmo_scuro (venato, col colore: nero con #ffffff, verde, rosso), cemento, terrazzo, mosaico, piastrelle, mattoni; motivi nel colore scelto su fondo chiaro: quadretti, scacchi, righe, righe_sottili, pois, spina_pesce, rombi, scozzese. Rovere, noce, rovere grigio, marmo, cemento, piastrelle e pelle marrone hanno il loro colore vero; lino, velluto, bouclé e pelle chiara prendono il colore scelto. finish: opaco, satinato, lucido, metallo. soft (0..1): imbottitura per cubo, pannello, cuscino e imbottito: 0 rigido, 0.7-0.95 cuscini veri di divani e poltrone (usali per sedute, schienali, braccioli).
 OGGETTI SPECIALI: type "modello" (importato da file 3D) e "scan" (rilievo da una foto) si possono spostare, ruotare e ridimensionare con update_items ma non creare. Le misure di un rilievo sono approssimate.
 CONTROLLI: le tue modifiche vengono mostrate all'utente come anteprima, che lui applica o scarta. Gli strumenti rifiutano misure fuori scala (campo "rifiutati") e segnalano problemi (campo "avvisi": fuori dalla stanza, sovrapposizioni, più alto del soffitto). Se un avviso indica un errore tuo, correggilo con update_items prima di rispondere; se la sovrapposizione è voluta (es. oggetto appoggiato o foro), ignoralo. Se per un pezzo da stampare manca una misura indispensabile, chiedila invece di inventarla.
 Fai tutte le modifiche in poche chiamate (passa liste di oggetti). Alla fine scrivi cosa hai fatto, con le misure principali in cm.`;
@@ -2262,7 +2291,7 @@ const numOr=(v,f)=>{const n=Number(v);return isFinite(n)?n:f;};
 function applyFields(p,f){if(f.name!=null)p.name=String(f.name).slice(0,60);['w','d','h'].forEach(k=>{if(f[k]!=null)p[k]=Math.max(.005,Math.min(30,numOr(f[k],p[k])));});
   if(f.x!=null)p.pos[0]=numOr(f.x,p.pos[0]);if(f.y!=null)p.pos[1]=Math.max(0,numOr(f.y,p.pos[1]));if(f.z!=null)p.pos[2]=numOr(f.z,p.pos[2]);
   if(f.rot_deg!=null)p.rot[1]=numOr(f.rot_deg,0)*Math.PI/180;if(f.color&&/^#[0-9a-f]{6}$/i.test(String(f.color)))p.color=String(f.color);
-  if(f.mat&&(f.mat==='liscio'||PAT[f.mat]||MOTIF[f.mat]||REALMAT[f.mat]||(/^pav_/.test(f.mat)&&FLOORS[f.mat.slice(4)])||(/^par_/.test(f.mat)&&WALLS[f.mat.slice(4)])))p.mat=f.mat;if(f.finish&&FIN[f.finish])p.finish=f.finish;if(f.hole!=null)p.hole=!!f.hole;}
+  if(f.mat&&(f.mat==='liscio'||PAT[f.mat]||MOTIF[f.mat]||REALMAT[f.mat]||(/^pav_/.test(f.mat)&&FLOORS[f.mat.slice(4)])||(/^par_/.test(f.mat)&&WALLS[f.mat.slice(4)])))p.mat=f.mat;if(f.finish&&FIN[f.finish])p.finish=f.finish;if(f.hole!=null)p.hole=!!f.hole;if(f.soft!=null&&isFinite(+f.soft))p.soft=Math.max(0,Math.min(1,+f.soft));}
 /* hard limits: a value outside them is refused, not clamped, so the model notices and fixes it */
 function fieldErr(f){for(const k of['w','d','h'])if(f[k]!=null){const v=Number(f[k]);if(!isFinite(v)||v<.002||v>20)return`${k}=${f[k]} fuori scala: servono metri tra 0.002 (2 mm) e 20`;}
   const B=polyBox(roomPoly());
@@ -3078,7 +3107,7 @@ $$('[data-fm]').forEach(b=>b.onclick=()=>{if(fotoMode===b.dataset.fm)return;foto
 const HOUSE_T=new Set(['parete','zona','tappeto','tappeto_tondo','tetto_casa','scala','scala_casa']),
   WALL_T=new Set(['finestra','porta','portafinestra','arco','tenda','quadro','specchio','mensola','pensile','termoarredo','boiserie','comodino_sospeso','led','specchio_tondo','quadro_astratto','cappa','parete_tv','r_specchio','r_quadro_nero','r_quadro_bianco','r_applique','faretto']);
 const DENS={legno:600,noce:650,rovere_grigio:600,marmo:2700,cemento:2300,piastrelle:2000,mattoni:1800,tessuto:250,velluto:250,boucle:250,pelle:400,pelle_bianca:400,liscio:700,legno_tinto:650,legno_chiaro:600,cannettato:600,marmo_scuro:2700,terrazzo:2400,mosaico:2000,vimini:300,quadretti:250,scacchi:600,righe:250,righe_sottili:250,pois:250,scozzese:250,rombi:250,spina_pesce:600},
-  FILL={cubo:1,pannello:1,gamba:.785,cilindro:.785,sfera:.52,cono:.33,piramide:.33,cuneo:.5,tetto:.5,tubo:.45,anello:.3,forma:.8,gruppo:.6};
+  FILL={cuscino:.75,imbottito:.85,cubo:1,pannello:1,gamba:.785,cilindro:.785,sfera:.52,cono:.33,piramide:.33,cuneo:.5,tetto:.5,tubo:.45,anello:.3,forma:.8,gruppo:.6};
 const pieceMass=p=>p.w*p.h*p.d*(FILL[p.type]||.3)*(p.finish==='metallo'?2500:(DENS[p.mat]||700));
 function hull2(pts){pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
   for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}for(const p of pts.slice().reverse()){while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p);}
@@ -3127,6 +3156,7 @@ function seriesCopy(){const p=sel.length===1&&item(sel[0]);if(!p){toast('Selezio
   if(!st){toast('Scrivi il passo in cm');return;}const i0={x:0,y:1,z:2}[ax],ids=[p.id];for(let k=1;k<=n;k++){const q=reId(JSON.parse(JSON.stringify(p)));q.ord=nextOrd();q.pos=p.pos.slice();q.pos[i0]=+(q.pos[i0]+st*k).toFixed(3);addRaw(q);ids.push(q.id);}
   select(ids);commit();toast(`${n} copie a ${Math.round(st*100)} cm l'una dall'altra`);}
 $('#stabBtn').onclick=()=>{stabOn=!stabOn;$('#stabBtn').setAttribute('aria-pressed',stabOn);computeStab();wake();toast(stabOn?'Semaforo acceso: verde stabile, giallo incerto, rosso cade o vola':'Semaforo spento');};
+$('#pSoft').oninput=e=>{const v=+e.target.value/100;sel.forEach(id=>{const p=item(id);if(p&&p.type in SOFT_T){p.soft=v;const g=objs.get(id);if(g)build(g,p);}});markScene();};$('#pSoft').onchange=()=>commit();
 $('#aLegs').onclick=addLegs;$('#serGo').onclick=seriesCopy;$('#pFix').onchange=e=>{const p=sel.length===1&&item(sel[0]);if(!p)return;p.fix=e.target.checked||undefined;commit();fillProps();};
 
 /* =================== laboratorio oggetti & i miei oggetti ===================
@@ -3206,6 +3236,30 @@ function renderHomeObjs(){const L=$('#hoList');if(!L)return;L.innerHTML='';const
     const bd=w.querySelector('.hpBadges');(e.rooms||[]).forEach(r=>{const s=document.createElement('span');s.className='hpBadge';s.textContent=r;bd.appendChild(s);});
     w.querySelector('.hpOpen').onclick=()=>{hideHome();placeObj(e);};g.appendChild(w);});
   L.appendChild(g);}
+/* parametric sofa: base, arms, back frame, padded seat and back cushions, legs, chaise, throw pillows — all ordinary pieces */
+$('#sfFab').innerHTML=VARIANTS.map((v,i)=>v[4]==='Tessuti'||v[4]==='Motivi'?`<option value="${i}"${v[0]==='Bouclé'?' selected':''}>${v[0]}</option>`:'').join('');
+function makeSofa(){const W=Math.max(.7,Math.min(5,(+$('#sfW').value||220)/100)),D=Math.max(.6,Math.min(1.4,(+$('#sfD').value||95)/100)),n=+$('#sfN').value||3,
+    arm=$('#sfArm').value,back=$('#sfBack').value,leg=$('#sfLeg').value,ch=n>1?$('#sfCh').value:'no',fab=VARIANTS[+$('#sfFab').value]||VARIANTS[0],pil=$('#sfPil').checked;
+  if(!lab)enterLab();if(!lab)return;const F={mat:fab[1],color:fab[2],finish:'opaco'},out=[],r3=v=>+v.toFixed(3);
+  const add=(type,name,w,h,d,x,y,z,o)=>{const p=mk(type,Object.assign({name,w:r3(w),h:r3(h),d:r3(d),pos:[r3(x),r3(y),r3(z)]},o||{}));out.push(p);return p;};
+  const LH=leg==='nascoste'?.04:.13,BH=.17,AW={squadrati:.16,tondi:.21,sottili:.07,nessuno:0}[arm],AH=.64,SH=.15,BD=.2,IW=W-2*AW,yS=LH+BH,cw=IW/n,sd=D-BD-.01,CHD=.65;
+  if(leg==='nascoste')add('cubo','Zoccolo',W-.12,LH,D-.12,0,0,0,{color:'#1d1c1b'});
+  add('cubo','Base',W,BH,D,0,LH,0,Object.assign({soft:.22},F));
+  if(AW>0)[-1,1].forEach(sg=>add('cubo','Bracciolo',AW,AH-yS,D,sg*(W/2-AW/2),yS,0,Object.assign({soft:arm==='tondi'?.85:arm==='sottili'?.25:.42},F)));
+  add('cubo','Schienale',IW,back==='basso'?.34:.5,.16,0,yS,-D/2+.08,Object.assign({soft:.38},F));
+  const xs=i=>-IW/2+cw*(i+.5),chI=ch==='sx'?0:ch==='dx'?n-1:-1;
+  for(let i=0;i<n;i++){const dd=i===chI?sd+CHD:sd;add('cubo','Cuscino seduta',cw-.012,SH,dd,xs(i),yS,-D/2+BD+dd/2,Object.assign({soft:.72},F));}
+  let chX=0,chW=0;if(chI>=0){chW=cw+AW;chX=xs(chI)+(ch==='sx'?-AW/2:AW/2);add('cubo','Base penisola',chW,BH,CHD,chX,LH,D/2+CHD/2,Object.assign({soft:.22},F));}
+  const bh=back==='basso'?.3:.44;for(let i=0;i<n;i++)add('cubo','Cuscino schienale',cw-.02,bh,.2,xs(i),yS+SH,-D/2+.26,Object.assign({soft:.9,rot:[-.14,0,0]},F));
+  if(leg!=='nascoste'){const lm=leg==='legno'?{mat:'noce',color:'#5a4232'}:{mat:'liscio',color:leg==='ottone'?'#c8a45a':'#1f1f1f',finish:'metallo'},lw=leg==='legno'?.045:.025,tp=leg==='legno'?'cilindro':'gamba';
+    const LX=[-W/2+.07,W/2-.07];if(W>2.2)LX.push(0);LX.forEach(x=>[-D/2+.07,D/2-.07].forEach(z=>add(tp,'Gamba',lw,LH,lw,x,0,z,lm)));
+    if(chI>=0)[chX-chW/2+.07,chX+chW/2-.07].forEach(x=>[D/2+.07,D/2+CHD-.07].forEach(z=>add(tp,'Gamba',lw,LH,lw,x,0,z,lm)));}
+  else if(chI>=0)add('cubo','Zoccolo penisola',chW-.12,LH,CHD,chX,0,D/2+CHD/2-.06,{color:'#1d1c1b'});
+  if(pil&&n>=2){const pc=fab[1]==='velluto'?{mat:'boucle',color:'#ece6dc'}:{mat:'velluto',color:'#b5653f'};
+    [-1,1].forEach(sg=>add('cuscino','Cuscino decorativo',.45,.45,.14,sg*(IW/2-.28),yS+SH+.036,-D/2+.45,Object.assign({soft:.95,rot:[-.28,sg*.3,0]},pc)));}
+  state.items=out;sel=[];rebuildAll();commit();renderList();if(typeof wake==='function')wake(800);
+  toast(`Divano ${n} posti, ${Math.round(W*100)}×${Math.round(D*100+(chI>=0?CHD*100:0))} cm: cambia un pezzo o premi Salva oggetto`);}
+$('#sfGo').onclick=makeSofa;
 $('#labGo').onclick=()=>lab?exitLab():enterLab();$('#labExit').onclick=()=>exitLab();$('#hoLab').onclick=()=>enterLab();
 $('#fgWall').onclick=()=>setTool('wall');$('#fgMin').onclick=e=>{const g=$('#freeGuide');g.classList.toggle('min');e.target.textContent=g.classList.contains('min')?'Spiegazione':'Riduci';};$('#fgClose').onclick=()=>{$('#freeGuide').hidden=true;setTool('select');};$('#fg3d').onclick=()=>{freeUntil=0;setTool('select');setView('3d');};
 /* door/window go on the last wall the user drew (centre, same direction), else the usual way */
